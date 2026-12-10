@@ -1,0 +1,16 @@
+{
+  "name": "@portfolio/glass",
+  "private": true,
+  "exports": "./Glass.jsx",
+  "scripts": {
+    "build": "node build.cjs"
+  },
+  "dependencies": {
+    "motion": "15.0.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

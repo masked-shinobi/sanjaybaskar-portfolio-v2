@@ -1,0 +1,6 @@
+const fs=require('node:fs');
+const esbuild=require('esbuild');
+const build=esbuild.buildSync({entryPoints:['gallery.jsx'],bundle:true,minify:true,write:false,outdir:'dist',define:{'process.env.NODE_ENV':'"production"'}});
+const get=ext=>build.outputFiles.find(f=>f.path.endsWith(ext)).text;
+fs.mkdirSync('dist',{recursive:true});
+fs.writeFileSync('dist/index.html',`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SB · Component collection</title><style>*{box-sizing:border-box}body{margin:0;background:#090b10}main,header{width:min(1120px,92%);margin:auto}main{padding-bottom:50px}header,.actions,.tags{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #30333b;padding:20px 0}header b{font:italic bold 32px Georgia}header span,small,p{color:#bec7d6}h1,h2{letter-spacing:-.055em;line-height:1.02}h1{font-size:clamp(40px,6vw,80px)}h2{font-size:clamp(28px,4vw,56px);margin:28px 0 14px}p{line-height:1.55;max-width:46ch}.actions,.tags{margin-top:24px}.tags span{padding:7px 12px;background:#ffffff0c;border-radius:10px}[aria-pressed=true]{background-color:#455574}${get('.css')}</style><div id="root"></div><script>${get('.js').replaceAll('</script','<\\/script')}</script></html>`);
