@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sanjay Baskar · Optical study</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#101313;color:#f3f4ec;font:16px/1.5 "Instrument Sans",Arial,sans-serif}main,header,footer{width:min(1232px,90%);margin:auto}header,footer,.section-head{display:flex;align-items:center;justify-content:space-between}header{height:78px;border-bottom:1px solid #39403e}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}nav{display:flex;gap:24px}.mark{font:bold italic 27px Georgia;letter-spacing:-3px}.hero{display:grid;grid-template-columns:1fr 1.08fr;gap:5%;align-items:center;padding:52px 0}.status,small{font:12px/1.6 monospace;color:#bfcbc2}.status:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#c2ed9f;margin-right:9px}h1{font-size:clamp(64px,7.8vw,118px);line-height:.91;letter-spacing:-.078em;margin:28px 0}h1 em{font-family:Georgia,serif;font-weight:400;color:#c8dcc7}p{color:#bdc6c0;max-width:42ch}.cta{display:inline-block;background:#e3eccf;color:#172016;border-radius:30px;padding:11px 20px;margin:12px 0}.art{position:relative;aspect-ratio:1.05;background:radial-gradient(ellipse at center,#547c72,#141c1e 72%);border:1px solid #39443c;border-radius:20px;overflow:hidden}canvas{width:100%;height:100%;display:block}.art small{position:absolute;bottom:16px;left:18px;color:white;background:#14201ad9;padding:3px 9px;border-radius:12px}.art:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #d0efa9;outline-offset:3px}.section-head{border-top:1px solid #39403e;padding-top:22px}h2{font:400 clamp(30px,4vw,54px) Georgia;margin:0}details{border-bottom:1px solid #39403e}summary{display:flex;align-items:center;gap:18px;padding:20px 2px;cursor:pointer;list-style:none;font-size:clamp(21px,2.5vw,34px);letter-spacing:-.04em}summary::-webkit-details-marker{display:none}summary small{margin-left:auto;letter-spacing:0}summary:after{content:"+";color:#d4e9bd}details[open] summary:after{content:"−"}details p{margin:0 0 24px;max-width:64ch}footer{padding:32px 0;color:#c0c9c1} @media(max-width:720px){header{height:60px}.hero{grid-template-columns:1fr;padding:30px 0;gap:22px}h1{margin:18px 0;font-size:70px}.art{aspect-ratio:1.48}summary small{display:none}summary:after{margin-left:auto}nav{gap:16px}}
+</style><header><a class="mark" href="#" aria-label="Sanjay Baskar home">SB.</a><nav><a href="#work">Work</a><a href="mailto:maskedprogrammer.in@gmail.com">Contact ↗</a></nav></header>
+<main><section class="hero"><div><span class="status">Available for freelance</span><h1>Sanjay<br><em>Baskar.</em></h1><p>I build software and research how machines recognise what they see. My work spans waste image classification, cloud storage and developer tools.</p><a class="cta" href="#work">Explore my work ↓</a></div><div class="art" tabindex="0" role="group" aria-label="Interactive optical lens. Tap, move the pointer or use arrow keys to reposition the glass."><canvas aria-hidden="true"></canvas><small>Move the lens · touch / pointer / arrows</small></div></section><section id="work"><div class="section-head"><h2>Selected work</h2><small>2027 · CSE / IT</small></div>
+<details><summary>TrashNetX <small>Machine learning</small></summary><p>A waste image classification project covering image preprocessing, model development and validation.</p></details>
+<details><summary>StoreIt Web <small>Cloud storage</small></summary><p>A cloud storage platform with user authentication and structured file management.</p></details>
+<details><summary>AI Resume Analyser <small>AI applications</small></summary><p>A web application that uses Puter.js to analyse résumés and return structured evaluations.</p></details></section></main><footer><span>Sanjay Baskar</span><a href="https://github.com/masked-shinobi">GitHub ↗</a></footer>
+<script>
+const panel=document.querySelector('.art'), canvas=panel.querySelector('canvas'), ctx=canvas.getContext('2d');
+const scene=document.createElement('canvas'), ink=scene.getContext('2d');
+let pixels, position={x:.55,y:.48}, pending=false;
+function paintScene(){
+ const w=canvas.width,h=canvas.height;
+ scene.width=w;scene.height=h;
+ const glow=ink.createRadialGradient(w*.46,h*.48,1,w*.48,h*.5,w*.75);
+ glow.addColorStop(0,'#364c44');glow.addColorStop(1,'#10171a');ink.fillStyle=glow;ink.fillRect(0,0,w,h);
+ // Each curve is a cross section of the same twisting ribbon.
+ for(let i=0;i<180;i++){
+  const t=i/179;ink.beginPath();
+  for(let j=0;j<=200;j++){
+   const a=Math.PI*2*j/200, r=.29+.08*Math.cos(3*a+t*2.7);
+   const x=w*(.48+r*Math.cos(a)+.14*(t-.5)), y=h*(.49+r*1.04*Math.sin(a)+.22*(t-.5));
+   if(j===0)ink.moveTo(x,y);else ink.lineTo(x,y);
+  }
+  ink.strokeStyle='hsla('+(135+t*97)+',45%,'+(54+27*Math.cos(t*11))+ '%,'+(.30+.5*t)+')';ink.lineWidth=w/730;ink.stroke();
+ }
+ pixels=ink.getImageData(0,0,w,h).data;
+}
+function render(){
+ pending=false;const w=canvas.width,h=canvas.height,R=Math.round(Math.min(w,h)*.21);
+ const cx=Math.round(R+(w-2*R)*position.x),cy=Math.round(R+(h-2*R)*position.y);
+ ctx.drawImage(scene,0,0);
+ const tile=ctx.getImageData(cx-R,cy-R,2*R,2*R);
+ for(let y=0;y<2*R;y++)for(let x=0;x<2*R;x++){
+  const dx=x-R,dy=y-R,r=Math.hypot(dx,dy)/R;if(r>=1)continue;
+  const edge=Math.pow(r,4),scale=.79-.36*edge;
+  const target=4*(y*2*R+x);
+  for(let c=0;c<3;c++){
+   const s=scale+(c-1)*.025*edge;
+   const source=4*(Math.round(cy+dy*s)*w+Math.round(cx+dx*s));
+   const rim=Math.max(0,(r-.93)/.07)*(.6-.3*dy/R);
+   tile.data[target+c]=pixels[source+c]*(1-rim)+245*rim+6;
+  }
+ }
+ ctx.putImageData(tile,cx-R,cy-R);
+}
+function queue(){if(!pending){pending=true;requestAnimationFrame(render)}}
+function size(){const box=panel.getBoundingClientRect();canvas.width=Math.min(900,Math.round(box.width*devicePixelRatio));canvas.height=Math.round(canvas.width*box.height/box.width);paintScene();queue()}
+function move(e){const b=canvas.getBoundingClientRect();position={x:Math.max(0,Math.min(1,(e.clientX-b.left)/b.width)),y:Math.max(0,Math.min(1,(e.clientY-b.top)/b.height))};queue()}
+panel.addEventListener('pointermove',move);panel.addEventListener('pointerdown',move);
+panel.addEventListener('keydown',e=>{const delta={ArrowLeft:[-.06,0],ArrowRight:[.06,0],ArrowUp:[0,-.06],ArrowDown:[0,.06]}[e.key];if(delta){e.preventDefault();position.x=Math.max(0,Math.min(1,position.x+delta[0]));position.y=Math.max(0,Math.min(1,position.y+delta[1]));queue()}});
+if(ctx&&ink)new ResizeObserver(size).observe(panel);
+</script></html>
