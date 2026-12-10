@@ -1,0 +1,1 @@
+{"name":"@portfolio/content","private":true,"type":"module","exports":{".":"./src/index.ts"},"dependencies":{"@sanity/client":"^7.0.0"}}

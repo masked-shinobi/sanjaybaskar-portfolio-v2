@@ -1,0 +1,31 @@
+{
+  "name": "sanjaybaskar-portfolio-v2",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/studio",
+    "packages/content"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "studio": "npm run dev -w @portfolio/studio",
+    "build": "npm run build -w @portfolio/studio",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test scripts/*.test.ts",
+    "seed": "node --import tsx scripts/seed.ts",
+    "verify:connection": "node --import tsx scripts/verify.ts",
+    "export:seed": "node --import tsx scripts/export-seed.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "groq-js": "^2.0.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@sanity/client": "^7.0.0",
+    "dotenv": "^17.0.0"
+  }
+}
