@@ -12,7 +12,15 @@ try{
  page.on('pageerror',e=>errors.push(e.message))
  await page.addInitScript(()=>{window.glassViolations=[];document.addEventListener('securitypolicyviolation',e=>glassViolations.push(e.violatedDirective))})
  await page.goto(url,{waitUntil:'domcontentloaded'})
- await page.waitForFunction(()=>document.body.dataset.glassEngine==='compatible')
+ await page.waitForFunction(()=>document.body.dataset.glassEngine==='compatible'&&document.body.dataset.wallLensMode==='geometry')
+ await page.waitForFunction(()=>document.querySelector('.hero>.wall-refraction g svg')?.hasAttribute('width'))
+ const warped=await page.locator('.hero>.wall-refraction').evaluate(el=>{
+   const bands=[...el.querySelectorAll('g>svg')];
+   return {widths:bands.map(b=>Number(b.getAttribute('width'))),clipped:el.querySelectorAll('clipPath path').length,uses:el.querySelectorAll('use[href="#wall-optical-artwork"]').length}
+ })
+ assert.equal(warped.uses,3);assert.equal(warped.clipped,3)
+ assert.ok(warped.widths[0]>warped.widths[1]&&warped.widths[1]>warped.widths[2],'distinct real wallpaper magnifications')
+
  const audit=async on=>{
    const missing=await page.evaluate(({selector,on})=>Array.from(document.querySelectorAll(selector))
      .filter(e=>e.offsetWidth>=8&&e.offsetHeight>=8)
@@ -23,16 +31,17 @@ try{
    assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),String(on))
  }
  await audit(true)
- assert.equal(await page.locator('filter[id^="rf"]').count(),0,'No heavy SVG maps in fallback mode')
+ assert.equal(await page.locator('filter[id^="rf"]').count(),0,'No canvas-based SVG displacement maps in fallback mode')
  const toggle=page.getByRole('switch')
- await toggle.tap();await audit(false)
+ await toggle.tap();await audit(false);assert.equal(await page.locator('.hero>.wall-refraction').evaluate(e=>getComputedStyle(e).display),'none')
  await page.reload({waitUntil:'domcontentloaded'});await audit(false)
- await toggle.tap();await audit(true)
+ await toggle.tap();await audit(true);await page.waitForFunction(()=>getComputedStyle(document.querySelector('.hero>.wall-refraction')).display==='block')
  await page.getByRole('button',{name:'Tide wallpaper'}).tap();await audit(true)
  await page.evaluate(()=>document.getElementById('projects').scrollIntoView({behavior:'smooth'}))
  await audit(true)
  await page.waitForFunction(()=>Math.abs(document.getElementById('projects').getBoundingClientRect().top)<20)
  await audit(true)
+ await page.waitForFunction(()=>document.querySelector('#projects .tile>.wall-refraction g svg')?.hasAttribute('width'))
  await page.getByRole('button',{name:'All projects',exact:true}).tap();await audit(true)
  await page.locator('#projects .pbtn').last().tap();await audit(true)
  await page.reload({waitUntil:'domcontentloaded'});await audit(true)
