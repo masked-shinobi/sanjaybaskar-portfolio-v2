@@ -236,10 +236,8 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
    geometry. Motion and adaptive quality never change this mode. */
 body.clear[data-glass-engine="svg"] [data-glass-surface]{backdrop-filter:var(--glass-optic,none);-webkit-backdrop-filter:var(--glass-optic,none)}
 body:not(.clear) [data-glass-surface]{backdrop-filter:none;-webkit-backdrop-filter:none}
-/* WebKit/Firefox cannot reliably displace a live backdrop with an SVG URL.
-   Keep a clear, lightly diffused optical layer and sculpted highlight/rim
-   instead of silently dropping glass. The same preference gates both modes;
-   no scroll/drag listeners, canvas maps or extra DOM layers in this mode. */
+/* WebKit/Firefox use compatible base optics; the separate shared wallpaper
+   geometry renderer adds actual peripheral sampling where available. */
 body.clear:not([data-glass-engine="svg"]) :is(.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens){
  --compatible-optic:blur(4px) saturate(1.28) brightness(1.05);
  -webkit-backdrop-filter:var(--compatible-optic);
@@ -258,6 +256,16 @@ body.clear:not([data-glass-engine="svg"]) :is(.chip,.status,.themes,.btn:not(.so
 body.clear:not([data-glass-engine="svg"]) .switch.held .knob{
  box-shadow:inset 0 1px 1px #ffffffbd,inset 0 -1px 3px #2b0d6a55,0 8px 18px #0005;
 }
+/* The sampled optical rim is an independent, noninteractive SVG under the
+   surface content, above its tint; clipping never changes layout. */
+body[data-wall-lens-mode="geometry"] [data-wall-refraction]{isolation:isolate}
+body[data-wall-lens-mode="geometry"] [data-wall-position="relative"]{position:relative}
+.wall-refraction{position:absolute;inset:0;width:100%;height:100%;display:none;overflow:hidden;border-radius:inherit;z-index:-1;pointer-events:none}
+body.clear[data-wall-lens-mode="geometry"] .wall-refraction{display:block}
+body.clear[data-wall-lens-mode="geometry"] :is(.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens){
+ --compatible-optic:blur(1px) saturate(1.16) brightness(1.04);
+}
+body.clear[data-wall-lens-mode="geometry"] :is(.pbtn[aria-pressed="true"],.pill[aria-pressed="true"],.switch:not(.held) .knob)>.wall-refraction{display:none}
 body.clear .switch:not(.held) .knob{background:linear-gradient(135deg,#fffffff0,#ffffffbd)}
 body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-state:paused}
 /* Hidden Studio shortcut: no layout impact while the dialog is closed. */
@@ -665,9 +673,116 @@ document.addEventListener('dragstart',e=>{if(e.target.closest('.tile'))e.prevent
 document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 })();
 
+// On WebKit we cannot displace the browser's live backdrop via an SVG URL.
+// Instead, share the actual wallpaper SVG and resample it through concentric
+// optical bands, with stronger geometric magnification toward the curved rim.
+// This warps real wallpaper pixels/paths, not text or a blurred screenshot.
+function wallLensGeometry(W,H,R){
+ const span=Math.min(W,H),rim=Math.min(28,span*.27),r=Math.min(R,span/2);
+ return [0,.32,.66].map((start,i)=>{
+  const end=[.32,.66,1][i],dist=[.9,.48,.18][i]*rim;
+  return {outer:rim*start,inner:rim*end,scale:1+2*dist/span,opacity:[.82,.58,.32][i],radius:r};
+ });
+}
+function wallLensSample(wall,box,W,H,scale){
+ // Convert the global wallpaper viewport into the surface's local coordinates,
+ // then magnify about the lens center. Recomputed during layout and motion.
+ const sx=W/Math.max(1,box.width),sy=H/Math.max(1,box.height);
+ return {x:((wall.left-box.left)*sx-W/2)*scale+W/2,
+  y:((wall.top-box.top)*sy-H/2)*scale+H/2,
+  width:wall.width*sx*scale,height:wall.height*sy*scale};
+}
+function wallLensPath(W,H,R,inset){
+ const x=inset,y=inset,w=Math.max(0,W-2*inset),h=Math.max(0,H-2*inset),r=Math.max(0,Math.min(R-inset,w/2,h/2));
+ return `M${x+r} ${y} H${x+w-r} Q${x+w} ${y} ${x+w} ${y+r} V${y+h-r} Q${x+w} ${y+h} ${x+w-r} ${y+h} H${x+r} Q${x} ${y+h} ${x} ${y+h-r} V${y+r} Q${x} ${y} ${x+r} ${y} Z`;
+}
+function installWallpaperRefraction(){
+ const wall=document.getElementById('wall');
+ if(!wall||!window.IntersectionObserver||!window.ResizeObserver)return;
+ const NS='http://www.w3.org/2000/svg',XLINK='http://www.w3.org/1999/xlink';
+ const svg=(tag,attrs={})=>{const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));return e};
+ const artwork=svg('g',{id:'wall-optical-artwork'});
+ // Keep definitions in the original SVG. The shared artwork retains its
+ // original gradients, path IDs, theme inheritance and animation styles.
+ for(const child of [...wall.children])if(child.localName!=='defs')artwork.append(child);
+ wall.append(artwork);
+ const selector='.glass,.tile,.hero,.btn:not(.solid),.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens';
+ const registry=new Map(),near=new Set();
+ let sequence=0,frame=0,until=0;
+ document.body.dataset.wallLensMode='geometry';
+ function prepare(el,r,position){
+  if(r.layer)return;
+  const id='wall-rim-'+sequence++,layer=svg('svg',{'class':'wall-refraction','aria-hidden':'true',focusable:'false',preserveAspectRatio:'none'}),defs=svg('defs');
+  layer.append(defs);r.bands=[];
+  for(let i=0;i<3;i++){
+   const clip=svg('clipPath',{id:id+'-'+i,clipPathUnits:'userSpaceOnUse'}),path=svg('path',{'clip-rule':'evenodd','fill-rule':'evenodd'});
+   clip.append(path);defs.append(clip);
+   const band=svg('g',{'clip-path':'url(#'+id+'-'+i+')'}),sample=svg('svg',{viewBox:'0 0 1600 1000',preserveAspectRatio:'xMidYMid slice',overflow:'hidden'}),use=svg('use',{href:'#wall-optical-artwork'});
+   use.setAttributeNS(XLINK,'xlink:href','#wall-optical-artwork');sample.append(use);band.append(sample);layer.append(band);
+   r.bands.push({path,band,sample});
+  }
+  if(position==='static')el.dataset.wallPosition='relative';
+  el.dataset.wallRefraction='';
+  el.append(layer);r.layer=layer;
+ }
+ function update(){
+  frame=0;if(!enabled||document.hidden)return;
+  const wr=wall.getBoundingClientRect();
+  // Only geometry close to the viewport is updated. No offscreen canvas maps,
+  // readbacks, or per-frame pixel loops. SVG <use> shares the original art.
+  const visible=[];
+  for(const el of near){
+   const r=registry.get(el);if(!r||!el.isConnected)continue;
+   const W=el.clientWidth,H=el.clientHeight;if(W<8||H<8)continue;
+   const box=el.getBoundingClientRect(),style=getComputedStyle(el),radius=Math.min(parseFloat(style.borderTopLeftRadius)||0,W/2,H/2);
+   visible.push({el,r,W,H,box,radius,position:style.position});
+  }
+  // Batch geometry reads before updating SVG attributes to avoid forced reflows.
+  for(const {el,r,W,H,box,radius,position} of visible){
+   if(r.layer?.parentNode!==el){r.layer=null;r.key='';prepare(el,r,position)}
+   const key=[W,H,radius].join(':');
+   if(key!==r.key){
+    r.layer.setAttribute('viewBox',`0 0 ${W} ${H}`);
+    r.geometry=wallLensGeometry(W,H,radius);
+    r.bands.forEach((b,i)=>{const g=r.geometry[i];b.path.setAttribute('d',wallLensPath(W,H,radius,g.outer)+' '+wallLensPath(W,H,radius,g.inner));b.band.setAttribute('opacity',g.opacity)});
+    r.key=key;
+   }
+   r.bands.forEach((b,i)=>{const g=r.geometry[i],m=wallLensSample(wr,box,W,H,g.scale);for(const [k,v] of Object.entries(m)){const val=v.toFixed(2);if(b.sample.getAttribute(k)!==val)b.sample.setAttribute(k,val)}});
+  }
+  if(performance.now()<until)frame=requestAnimationFrame(update);
+ }
+ function wake(ms=0){if(!enabled||document.hidden)return;until=Math.max(until,performance.now()+ms);if(!frame)frame=requestAnimationFrame(update)}
+ const io=new IntersectionObserver(entries=>{for(const {target,isIntersecting} of entries){
+  if(isIntersecting)near.add(target);else near.delete(target);
+  const r=registry.get(target);if(r?.layer)r.layer.style.visibility=isIntersecting?'visible':'hidden';
+ }wake()},{rootMargin:'45% 0px'});
+ const ro=new ResizeObserver(()=>wake(100));
+ function scan(){
+  for(const el of document.querySelectorAll(selector))if(!registry.has(el)){
+   registry.set(el,{layer:null,key:''});io.observe(el);ro.observe(el);
+   const box=el.getBoundingClientRect();if(box.bottom>=-innerHeight*.45&&box.top<=innerHeight*1.45)near.add(el);
+  }
+  for(const [el,r] of registry)if(!el.isConnected){registry.delete(el);near.delete(el);io.unobserve(el);ro.unobserve(el)}else if(r.layer&&r.layer.parentNode!==el){r.layer=null;r.key=''}
+  wake();
+ }
+ // The animation/switch systems remain unchanged. Keep the sampling aligned
+ // while scroll, touch, dock lens, hover and spring releases are moving.
+ addEventListener('scroll',()=>wake(240),{passive:true});
+ addEventListener('resize',()=>wake(240),{passive:true});
+ addEventListener('pointerdown',()=>wake(800),{passive:true});
+ addEventListener('pointermove',e=>{if(e.buttons||e.target.closest?.('.dragging,#dock'))wake(160)},{passive:true});
+ addEventListener('pointerup',()=>wake(900),{passive:true});
+ addEventListener('pointercancel',()=>wake(900),{passive:true});
+ addEventListener('keydown',()=>wake(800),{passive:true});
+ document.addEventListener('visibilitychange',()=>wake());
+ window.lensApply=()=>{if(enabled){scan();wake(240)}else{cancelAnimationFrame(frame);frame=0;until=0}};
+ new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});
+ scan();
+}
+
 (()=>{
 if(!refractionSupported||!window.IntersectionObserver||!window.ResizeObserver){
- document.body.dataset.glassEngine='compatible';return;
+ document.body.dataset.glassEngine='compatible';installWallpaperRefraction();return;
 }
 document.body.dataset.glassEngine='svg';
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
