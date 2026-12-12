@@ -234,8 +234,30 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
 #effects-status[hidden]{display:none}
 /* Global optical mode. Every prepared glass surface uses its own cached
    geometry. Motion and adaptive quality never change this mode. */
-body.clear [data-glass-surface]{backdrop-filter:var(--glass-optic,none);-webkit-backdrop-filter:var(--glass-optic,none)}
+body.clear[data-glass-engine="svg"] [data-glass-surface]{backdrop-filter:var(--glass-optic,none);-webkit-backdrop-filter:var(--glass-optic,none)}
 body:not(.clear) [data-glass-surface]{backdrop-filter:none;-webkit-backdrop-filter:none}
+/* WebKit/Firefox cannot reliably displace a live backdrop with an SVG URL.
+   Keep a clear, lightly diffused optical layer and sculpted highlight/rim
+   instead of silently dropping glass. The same preference gates both modes;
+   no scroll/drag listeners, canvas maps or extra DOM layers in this mode. */
+body.clear:not([data-glass-engine="svg"]) :is(.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens){
+ --compatible-optic:blur(4px) saturate(1.28) brightness(1.05);
+ -webkit-backdrop-filter:var(--compatible-optic);
+ backdrop-filter:var(--compatible-optic);
+}
+body.clear:not([data-glass-engine="svg"]) :is(.hero,.tile,.glass,#dock):not(.btn){
+ box-shadow:0 14px 40px #5a14a040,inset 0 1px 1px #ffffffad,inset 1px 0 4px #ffffff35,inset -1px -2px 5px #26155a45,inset 0 0 12px #ffffff16;
+}
+body.clear:not([data-glass-engine="svg"]) :is(.hero,.tile).lit{
+ box-shadow:0 24px 54px #5a14a066,inset 0 1px 1px #ffffffbe,inset 1px 0 4px #ffffff45,inset -1px -2px 5px #26155a45,inset 0 0 12px #ffffff16;
+}
+body.clear:not([data-glass-engine="svg"]) :is(.chip,.status,.themes,.btn:not(.solid),.switchrow,.switch,#lens){
+ --compatible-optic:blur(3px) saturate(1.35) brightness(1.08);
+ box-shadow:inset 0 1px 1px #ffffff9c,inset 0 -1px 2px #2b0d6a38,0 3px 10px #39147524;
+}
+body.clear:not([data-glass-engine="svg"]) .switch.held .knob{
+ box-shadow:inset 0 1px 1px #ffffffbd,inset 0 -1px 3px #2b0d6a55,0 8px 18px #0005;
+}
 body.clear .switch:not(.held) .knob{background:linear-gradient(135deg,#fffffff0,#ffffffbd)}
 body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-state:paused}
 /* Hidden Studio shortcut: no layout impact while the dialog is closed. */
@@ -309,9 +331,12 @@ body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-
 
 <script>
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
-// SVG backdrop displacement is a Chromium rendering capability. Headless and
-// some embedded Chromium builds do not expose the nonstandard window.chrome.
-const refractionSupported=Boolean((window.chrome||/(?:Chrome|Chromium|HeadlessChrome)\//.test(navigator.userAgent))&&window.CSS?.supports('backdrop-filter','url("#lg")'));
+// iPadOS may present a desktop Mac user agent; Chrome on Apple's mobile
+// platform commonly uses WebKit and accepting URL syntax is not proof of
+// actual SVG backdrop displacement. Keep the original Chromium path elsewhere.
+const appleMobile=/iPad|iPhone|iPod|CriOS/.test(navigator.userAgent)||
+ (navigator.vendor==='Apple Computer, Inc.'&&navigator.maxTouchPoints>1);
+const refractionSupported=Boolean(!appleMobile&&(window.chrome||/(?:Chrome|Chromium|HeadlessChrome)\//.test(navigator.userAgent))&&window.CSS?.supports('backdrop-filter','url("#lg")'));
 
 const palettes=[
  ['Iris','#7a4dff','#ff3d8b','#18b4f0','#4f7cff','#ff6fb5','#5b2bd6'],
@@ -641,7 +666,10 @@ document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 })();
 
 (()=>{
-if(!refractionSupported||!window.IntersectionObserver||!window.ResizeObserver)return;
+if(!refractionSupported||!window.IntersectionObserver||!window.ResizeObserver){
+ document.body.dataset.glassEngine='compatible';return;
+}
+document.body.dataset.glassEngine='svg';
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
 svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';document.body.append(svg);
 // One registry and one global mode for every glass surface. Do not install
