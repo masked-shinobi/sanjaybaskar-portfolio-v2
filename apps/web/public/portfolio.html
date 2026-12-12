@@ -232,8 +232,12 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
 }
 #effects-status{position:fixed;right:12px;top:calc(70px + env(safe-area-inset-top,0px));z-index:30;padding:8px 13px;border-radius:20px;background:#211638e8;color:white;font:12px system-ui;pointer-events:none}
 #effects-status[hidden]{display:none}
-body[data-graphics="performance"] #wall .sh{animation-play-state:paused;filter:none}
-body.effects-moving #dock,body[data-graphics="performance"] #dock{backdrop-filter:none!important}
+/* Global optical mode. Every prepared glass surface uses its own cached
+   geometry. Motion and adaptive quality never change this mode. */
+body.clear [data-glass-surface]{backdrop-filter:var(--glass-optic,none);-webkit-backdrop-filter:var(--glass-optic,none)}
+body:not(.clear) [data-glass-surface]{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.clear .switch:not(.held) .knob{background:linear-gradient(135deg,#fffffff0,#ffffffbd)}
+body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-state:paused}
 </style>
 </head>
 <body>
@@ -288,7 +292,6 @@ function refresh(){
  all('.themes button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===theme)));
  $('.switch')?.setAttribute('aria-checked',String(enabled));
  try{localStorage.setItem(preferenceKey,JSON.stringify({theme,enabled}))}catch{}
- const dock=$('#dock');if(dock&&$('#lg'))dock.style.backdropFilter=enabled?'url(#lg)':'';
  window.lensApply?.()
 }
 const endpoint="https://m85wpxjx.api.sanity.io/v2025-02-19/data/query/production?query=%2A%5B_type+in+%5B%22profile%22%2C%22homepage%22%2C%22siteSettings%22%2C%22project%22%2C%22experience%22%2C%22skillCategory%22%2C%22education%22%2C%22achievement%22%2C%22certification%22%2C%22service%22%2C%22activity%22%2C%22post%22%5D+%26%26+coalesce%28visible%2Ctrue%29+%26%26+%28_type%21%3D%22post%22+%7C%7C+dateTime%28publishedAt%29%3C%3DdateTime%28now%28%29%29%29%5D+%7C+order%28order+asc%2C_id+asc%29%7B_id%2C_type%2Cname%2Ctitle%2Cheadline%2Cbio%2Cavailability%2Cintro%2CprimaryCta%2CfeaturedProjects%2Csections%2Cgithub%2Clinkedin%2Cemail%2Ccategory%2Csummary%2Ctechnologies%2Cskills%2Corganization%2Cstart%2Cend%2Chighlights%2Cinstitution%2CgraduationYear%2Cissuer%2Cyear%2Crole%2CdateLabel%2Ckind%2CrepositoryUrl%2CdemoUrl%2CcredentialUrl%2C%22image%22%3Acover.asset-%3Eurl%2C%22resumeUrl%22%3Aresume.asset-%3Eurl%2C_type+in+%5B%22homepage%22%2C%22siteSettings%22%5D+%3D%3E+%7Bseo%7Btitle%2Cdescription%2C%22imageUrl%22%3Aimage.asset-%3Eurl%7D%7D%7D&perspective=published";
@@ -477,7 +480,6 @@ for(const [i,p] of palettes.entries()){
  b.onclick=()=>{theme=i;document.documentElement.style.setProperty('--accent',p[4]);document.documentElement.style.setProperty('--surface',p[6]);all('.themes button').forEach((t,j)=>t.setAttribute('aria-pressed',String(j===i)));refresh()};
  $('.themes').append(b);
 }
-$('.switch').onclick=e=>{enabled=!enabled;e.currentTarget.setAttribute('aria-checked',String(enabled));refresh()};
 populate(snapshot);
 
 /* scroll reveal: each section's content settles in once, when its screen arrives */
@@ -535,21 +537,7 @@ function spy(){
  if(i!==index)select(i);
 }
 let spyFrame=0;addEventListener('scroll',()=>{if(!spyFrame)spyFrame=requestAnimationFrame(()=>{spyFrame=0;spy()})},{passive:true});
-// edge refraction on the bar (Chromium only; other browsers keep the blur)
-function refract(){
- if(!refractionSupported)return;
- const W=dock.offsetWidth,H=dock.offsetHeight,c=document.createElement('canvas');c.width=W;c.height=H;
- const g=c.getContext('2d'),img=g.createImageData(W,H),R=H/2;
- for(let y=0;y<H;y++)for(let X=0;X<W;X++){
-  const dx=X-Math.max(R,Math.min(W-R,X)),dy=y-R,d=Math.hypot(dx,dy)||1,k=Math.max(0,1-(R-d)/20)**2,o=(y*W+X)*4;
-  img.data.set([128-127*k*dx/d,128-127*k*dy/d,128,255],o);
- }
- g.putImageData(img,0,0);
- document.getElementById('lgsvg')?.remove();
- document.body.insertAdjacentHTML('beforeend',`<svg id="lgsvg" width="0" height="0" style="position:absolute"><filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" width="${W}" height="${H}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="36" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
- dock.style.backdropFilter=enabled?'url(#lg)':'';
-}
-function size(){w=base.offsetWidth/n;x=target=index*w;v=0;paint();refract()}
+function size(){w=base.offsetWidth/n;x=target=index*w;v=0;paint()}
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(size,180)});size();select(0);spy();
 addEventListener('pointermove',e=>{const el=e.target.closest?.('.glass,.tile,#dock');if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--mx',e.clientX-r.left+'px');el.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
 })();
@@ -614,27 +602,36 @@ document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 (()=>{
 if(!refractionSupported||!window.IntersectionObserver||!window.ResizeObserver)return;
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
-svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute';document.body.append(svg);
-const reg=new Map(),cache=new Map(),queue=new Set(),visible=new Set(),observed=new Set();
-let n=0,scheduled=false,quality=matchMedia('(pointer:coarse)').matches?'balanced':'high',motionUntil=0,readyTimer=0;
-const status=document.createElement('div');status.id='effects-status';status.setAttribute('role','status');document.body.append(status);
-const spec=el=>el.matches('.knob')?{rim:12,scale:26}:el.matches('.hero')?{rim:34,scale:52}:{rim:28,scale:48};
-const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:250}):setTimeout(fn,32);
-function apply(el,r){
- const v=enabled&&visible.has(el)&&quality!=='performance'&&performance.now()>motionUntil&&!el.classList.contains('dragging')?`url(#${r.id})`:'';
- if(el.style.backdropFilter!==v)el.style.backdropFilter=el.style.webkitBackdropFilter=v;
+svg.setAttribute('width','0');svg.setAttribute('height','0');svg.setAttribute('aria-hidden','true');svg.style.position='absolute';document.body.append(svg);
+// One registry and one global mode for every glass surface. Do not install
+// or remove backdrop filters on scroll, drag, hover or quality transitions.
+const surfaceSelector='.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens';
+const records=new Map(),cache=new Map(),queue=new Set(),near=new Set();
+let n=0,scheduled=false,quality=matchMedia('(pointer:coarse)').matches?'balanced':'high',motionUntil=0,readyTimer=0,announced=false;
+const status=document.createElement('div');status.id='effects-status';status.setAttribute('role','status');status.hidden=true;document.body.append(status);
+const tiers={high:{cap:320,ratio:.75},balanced:{cap:240,ratio:.6},performance:{cap:160,ratio:.45}};
+const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:140}):setTimeout(()=>fn({timeRemaining:()=>5}),16);
+function spec(el,W,H){
+ const span=Math.min(W,H);
+ if(el.matches('.hero'))return {rim:34,scale:52};
+ if(el.matches('.tile'))return {rim:28,scale:48};
+ if(el.id==='dock')return {rim:20,scale:36};
+ if(el.id==='lens')return {rim:Math.min(18,span*.43),scale:26};
+ return {rim:Math.min(20,span*.43),scale:Math.min(26,span*.52)};
 }
-window.lensApply=()=>{reg.forEach((r,el)=>apply(el,r));if(!enabled)status.hidden=true};
 function progress(){
- const eligible=[...observed].filter(el=>el.offsetWidth>=8&&el.offsetHeight>=8),total=eligible.length,done=eligible.filter(el=>reg.has(el)&&!queue.has(el)).length;
- clearTimeout(readyTimer);
- if(!total||!enabled||quality==='performance'){status.hidden=true;return}
+ if(!enabled){status.hidden=true;return}
+ const eligible=[...records.values()].filter(r=>r.sized),total=eligible.length,done=eligible.filter(r=>r.entry).length;
+ if(!total){status.hidden=true;return}
+ // Initial preparation only. Quality upgrades, scroll and resize keep the
+ // old map until replacement and must not restart the readiness toast.
+ if(announced)return;
  status.hidden=false;
  status.textContent=done===total?'Experience ready':'Preparing effects '+Math.floor(done/total*100)+'%';
- if(done===total)readyTimer=setTimeout(()=>status.hidden=true,2200);
+ if(done===total){announced=true;clearTimeout(readyTimer);readyTimer=setTimeout(()=>status.hidden=true,2200)}
 }
-function map(W,H,R,rim){
- const key=[W,H,R,rim].join(':');if(cache.has(key))return cache.get(key);
+window.lensApply=()=>{if(!enabled){clearTimeout(readyTimer);status.hidden=true}else{progress();schedule()}};
+function createMap(W,H,R,rim){
  const c=document.createElement('canvas');c.width=W;c.height=H;
  const g=c.getContext('2d'),img=g.createImageData(W,H),hw=W/2,hh=H/2;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -642,95 +639,156 @@ function map(W,H,R,rim){
   let nx,ny,sd;
   if(qx>0&&qy>0){const l=Math.hypot(qx,qy)||1;nx=sx*qx/l;ny=sy*qy/l;sd=l-R}
   else if(qx>qy){nx=sx;ny=0;sd=qx-R}else{nx=0;ny=sy;sd=qy-R}
-  const k=Math.max(0,1+sd/rim)**2,i=(y*W+x)*4;
+  const k=Math.max(0,Math.min(1,1+sd/rim))**2,i=(y*W+x)*4;
   img.data[i]=128-127*k*nx;img.data[i+1]=128-127*k*ny;img.data[i+2]=128;img.data[i+3]=255;
  }
- g.putImageData(img,0,0);const url=c.toDataURL();cache.set(key,url);if(cache.size>48)cache.delete(cache.keys().next().value);return url;
+ g.putImageData(img,0,0);return c.toDataURL();
+}
+function trimCache(){
+ // Keep in-use filters valid; bound only the unused geometry cache.
+ if(cache.size<=128)return;
+ for(const [key,e] of cache){if(!e.refs){e.f.remove();cache.delete(key);if(cache.size<=128)break}}
+}
+function acquire(W,H,R,o,q){
+ const tier=tiers[q],ratio=Math.min(tier.ratio,tier.cap/Math.max(W,H));
+ const w=Math.max(8,Math.round(W*ratio)),h=Math.max(8,Math.round(H*ratio));
+ const key=[W,H,R,o.rim,o.scale,q].join(':');
+ let e=cache.get(key);
+ if(e){cache.delete(key);cache.set(key,e);e.refs++;return e}
+ const f=document.createElementNS(NS,'filter'),id='rf'+n++;
+ f.id=id;
+ for(const [k,v] of Object.entries({x:'0',y:'0',width:'100%',height:'100%','color-interpolation-filters':'sRGB'}))f.setAttribute(k,v);
+ const image=document.createElementNS(NS,'feImage'),displace=document.createElementNS(NS,'feDisplacementMap');
+ const url=createMap(w,h,Math.round(R*ratio),Math.max(1,Math.round(o.rim*ratio)));
+ for(const [k,v] of Object.entries({href:url,width:W,height:H,preserveAspectRatio:'none',result:'m'}))image.setAttribute(k,v);
+ for(const [k,v] of Object.entries({in:'SourceGraphic',in2:'m',scale:o.scale,xChannelSelector:'R',yChannelSelector:'G'}))displace.setAttribute(k,v);
+ f.append(image,displace);svg.append(f);
+ e={id,f,key,refs:1};cache.set(key,e);trimCache();return e;
 }
 function build(el){
- const W=el.offsetWidth,H=el.offsetHeight;if(W<8||H<8){return}
- const o=spec(el),R=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,W/2,H/2);
- const ratio=Math.min(quality==='high'?.65:.4,360/Math.max(W,H));
- const w=Math.max(8,Math.round(W*ratio)),h=Math.max(8,Math.round(H*ratio));
- const key=[W,H,R,quality].join(':');let r=reg.get(el);
- if(r?.key===key){apply(el,r);return}
- if(!r){r={id:'rf'+n++,f:document.createElementNS(NS,'filter')};r.f.id=r.id;svg.append(r.f);reg.set(el,r)}
- r.key=key;
- const url=map(w,h,Math.round(R*ratio),Math.max(1,Math.round(o.rim*ratio)));
- for(const [k,v] of Object.entries({x:'0',y:'0',width:'100%',height:'100%','color-interpolation-filters':'sRGB'}))r.f.setAttribute(k,v);
- r.f.innerHTML=`<feImage href="${url}" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="${quality==='high'?o.scale:o.scale*.75}" xChannelSelector="R" yChannelSelector="G"/>`;
- apply(el,r);
+ const r=records.get(el);if(!r||!el.isConnected)return;
+ const W=el.offsetWidth,H=el.offsetHeight;
+ r.sized=W>=8&&H>=8;
+ if(!r.sized)return;
+ const o=spec(el,W,H),raw=getComputedStyle(el).borderTopLeftRadius;
+ const R=Math.min(parseFloat(raw)||0,W/2,H/2),key=[W,H,R,o.rim,o.scale,quality].join(':');
+ if(r.entry?.key===key)return;
+ const next=acquire(W,H,R,o,quality),previous=r.entry;
+ // The replacement exists before the reference changes. No empty filter,
+ // even while a card is moving or a quality tier is being recalculated.
+ el.style.setProperty('--glass-optic',`url(#${next.id})`);r.entry=next;
+ if(previous)previous.refs--;trimCache();
 }
 function schedule(){
- if(scheduled||!queue.size||quality==='performance')return;
- scheduled=true;idle(()=>{scheduled=false;if(performance.now()<motionUntil){setTimeout(schedule,180);return}
- const el=[...queue].find(e=>visible.has(e))||queue.values().next().value;
- if(el){queue.delete(el);if(el.isConnected)build(el)}progress();schedule()});
+ if(scheduled||!queue.size)return;
+ scheduled=true;idle(deadline=>{
+  scheduled=false;
+  const start=performance.now();let count=0;
+  do{
+   const el=[...queue].find(e=>near.has(e)&&!records.get(e)?.entry)||[...queue].find(e=>near.has(e))||queue.values().next().value;
+   if(!el)break;
+   queue.delete(el);build(el);count++;
+  }while(queue.size&&count<4&&performance.now()-start<6&&deadline.timeRemaining()>1);
+  progress();schedule();
+ });
 }
-function enqueue(el){queue.add(el);schedule()}
-const io=new IntersectionObserver(es=>es.forEach(({target:el,isIntersecting})=>{if(isIntersecting)visible.add(el);else visible.delete(el);if(reg.has(el))apply(el,reg.get(el))}),{rootMargin:'100px'});
-const ro=new ResizeObserver(es=>es.forEach(({target:el})=>enqueue(el)));
+function enqueue(el){if(records.has(el)){queue.add(el);schedule()}}
+const io=new IntersectionObserver(es=>{
+ // Intersection only decides preparation priority. Prepared surfaces keep
+ // their filter references even when offscreen; the browser culls painting.
+ for(const {target:el,isIntersecting} of es){
+  if(isIntersecting){near.add(el);if(!records.get(el)?.entry){queue.delete(el);build(el)}}
+  else near.delete(el);
+ }
+ progress();schedule();
+},{rootMargin:'100% 0px'});
+const ro=new ResizeObserver(es=>{for(const {target:el} of es){
+ const r=records.get(el);if(!r)continue;
+ r.sized=el.offsetWidth>=8&&el.offsetHeight>=8;
+ if(near.has(el)&&!r.entry){queue.delete(el);build(el)}else enqueue(el);
+ }progress()});
 function scan(){
- document.querySelectorAll('.tile,.hero,.switch .knob').forEach(el=>{if(!observed.has(el)){observed.add(el);io.observe(el);ro.observe(el);enqueue(el)}});
- for(const el of observed)if(!el.isConnected){observed.delete(el);visible.delete(el);queue.delete(el);io.unobserve(el);ro.unobserve(el);reg.get(el)?.f.remove();reg.delete(el)}
- progress();
+ for(const el of document.querySelectorAll(surfaceSelector)){
+  if(records.has(el))continue;
+  const r={sized:el.offsetWidth>=8&&el.offsetHeight>=8,entry:null};records.set(el,r);
+  el.setAttribute('data-glass-surface','');io.observe(el);ro.observe(el);
+  const box=el.getBoundingClientRect();
+  if(box.bottom>=0&&box.top<=innerHeight&&box.right>=0&&box.left<=innerWidth){
+   near.add(el);build(el);
+  }else enqueue(el);
+ }
+ for(const [el,r] of records)if(!el.isConnected){
+  if(r.entry)r.entry.refs--;
+  records.delete(el);near.delete(el);queue.delete(el);io.unobserve(el);ro.unobserve(el);
+ }
+ trimCache();progress();schedule();
 }
-let settle=0,last=0,slow=0,frames=0,monitor=0,recovery=0;
+let settle=0,last=0,slow=0,frames=0,monitor=0;
 function setQuality(next){
  if(quality===next)return;
  quality=next;document.body.dataset.graphics=quality;
- observed.forEach(enqueue);
- window.lensApply();progress();schedule();
+ // Keep the existing optics visible, prepare cheaper geometry progressively.
+ for(const el of records.keys())enqueue(el);
 }
-function recoverAfterIdle(){
- clearTimeout(recovery);
- if(quality!=='performance')return;
- // Performance mode is a temporary response to demanding movement, not
- // a permanent loss of the selected optical effect. Resume balanced maps
- // once movement has stopped; never jump straight back to high quality.
- recovery=setTimeout(()=>{
-  if(document.hidden)return;
-  if(performance.now()<motionUntil){recoverAfterIdle();return}
-  setQuality('balanced');
- },450);
-}
-function sample(t){if(last){frames++;if(t-last>25)slow++}last=t;if(performance.now()<motionUntil){monitor=requestAnimationFrame(sample);return}monitor=0;
- if(frames>=12&&slow/frames>.35&&quality!=='performance')setQuality(quality==='high'?'balanced':'performance');
- last=slow=frames=0;window.lensApply();progress();schedule();recoverAfterIdle();
+function sample(t){
+ if(last){frames++;if(t-last>28)slow++}last=t;
+ if(frames>=24){
+  if(slow/frames>.35&&quality!=='performance')setQuality(quality==='high'?'balanced':'performance');
+  frames=slow=0;
+ }
+ if(performance.now()<motionUntil){monitor=requestAnimationFrame(sample);return}
+ monitor=0;last=slow=frames=0;
 }
 function moving(){
- clearTimeout(recovery);
- const first=performance.now()>motionUntil;motionUntil=performance.now()+180;
- if(first){window.lensApply();document.body.classList.add('effects-moving')}
- clearTimeout(settle);
- settle=setTimeout(()=>{document.body.classList.remove('effects-moving');window.lensApply();schedule();recoverAfterIdle()},200);
- if(!monitor)monitor=requestAnimationFrame(sample)
+ motionUntil=performance.now()+180;document.body.classList.add('effects-moving');
+ clearTimeout(settle);settle=setTimeout(()=>document.body.classList.remove('effects-moving'),200);
+ if(!monitor&&enabled)monitor=requestAnimationFrame(sample);
 }
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden)clearTimeout(recovery);else{window.lensApply();recoverAfterIdle();schedule()}
-});
-addEventListener('scroll',moving,{passive:true});addEventListener('pointermove',e=>{if(e.buttons||e.target.closest?.('.dragging,#dock'))moving()},{passive:true});
+addEventListener('scroll',moving,{passive:true});
+addEventListener('pointermove',e=>{if(e.buttons||e.target.closest?.('.dragging,#dock'))moving()},{passive:true});
 document.body.dataset.graphics=quality;
-new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});scan();
+new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});
+scan();
 })();
 
 (()=>{
-const sw=$('.switch'),knob=sw.querySelector('.knob'),T=16,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
-let x=enabled?T:0,v=0,t=x,p=0,pv=0,held=false,moved=false,start=0,from=0,raf=0;
+const sw=$('.switch'),knob=sw.querySelector('.knob'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const travel=()=>Math.max(0,sw.clientWidth-knob.offsetWidth-parseFloat(getComputedStyle(sw).paddingLeft)-parseFloat(getComputedStyle(sw).paddingRight));
+let T=travel(),x=enabled?T:0,v=0,t=x,p=0,pv=0,pointer=null,moved=false,start=0,from=0,raf=0,suppressClick=false;
 function tick(){
- v=(v+(t-x)*.13)*.74;x+=v;pv=(pv+((held?1:0)-p)*.17)*.74;p+=pv;
+ v=(v+(t-x)*.13)*.74;x+=v;pv=(pv+((pointer!==null?1:0)-p)*.17)*.74;p+=pv;
  if(calm){x=t;v=p=pv=0}
  const st=Math.min(Math.abs(v)*.1,.35);
  knob.style.transform=`translateX(${x}px) scale(${1+p*.3+st},${1+p*.22-st*.4})`;
- raf=Math.abs(v)+Math.abs(t-x)+Math.abs(pv)+Math.abs((held?1:0)-p)>.01?requestAnimationFrame(tick):0;
+ raf=Math.abs(v)+Math.abs(t-x)+Math.abs(pv)+Math.abs((pointer!==null?1:0)-p)>.01?requestAnimationFrame(tick):0;
 }
 const wake=()=>{raf||=requestAnimationFrame(tick)};
-function set(on){enabled=on;sw.setAttribute('aria-checked',String(on));refresh();t=on?T:0;wake()}
-sw.onclick=e=>{if(!e.detail)set(!enabled)};
-sw.onpointerdown=e=>{if(e.button)return;held=true;moved=false;start=e.clientX;from=x;sw.classList.add('held');sw.setPointerCapture(e.pointerId);wake()};
-sw.onpointermove=e=>{if(!held)return;const d=e.clientX-start;if(Math.abs(d)>3)moved=true;if(moved){t=Math.max(-3,Math.min(T+3,from+d));wake()}};
-const end=cancel=>{if(!held)return;held=false;sw.classList.remove('held');set(cancel?enabled:moved?t>T/2:!enabled);navigator.vibrate?.(8)};
-sw.onpointerup=()=>end(false);sw.onpointercancel=()=>end(true);
+function set(on){enabled=Boolean(on);refresh();T=travel();t=enabled?T:0;wake()}
+// A normal pointer click, touch tap, Space and Enter use the same native
+// button click. Drag commits once on release and suppresses its paired click.
+sw.onclick=e=>{
+ if(suppressClick&&(e.detail>0||e.pointerType)){suppressClick=false;return}
+ suppressClick=false;set(!enabled);
+};
+sw.onpointerdown=e=>{
+ if(e.button!==0||!e.isPrimary||pointer!==null)return;
+ suppressClick=false;pointer=e.pointerId;moved=false;start=e.clientX;T=travel();from=enabled?T:0;
+ sw.classList.add('held');sw.setPointerCapture(e.pointerId);wake();
+};
+sw.onpointermove=e=>{
+ if(e.pointerId!==pointer)return;
+ const d=e.clientX-start;if(Math.abs(d)>3)moved=true;
+ if(moved){t=Math.max(0,Math.min(T,from+d));wake()}
+};
+function end(e,cancel){
+ if(e.pointerId!==pointer)return;
+ pointer=null;sw.classList.remove('held');
+ if(cancel){t=enabled?T:0;wake();return}
+ if(moved){suppressClick=true;set(t>=T/2)}
+ else{t=enabled?T:0;wake()}
+}
+sw.onpointerup=e=>end(e,false);sw.onpointercancel=e=>end(e,true);sw.onlostpointercapture=e=>end(e,true);
+if(window.ResizeObserver)new ResizeObserver(()=>{if(pointer===null){T=travel();t=enabled?T:0;wake()}}).observe(sw);
 set(enabled);
 })();
 </script>
