@@ -42,3 +42,15 @@ The HTML preview at `public/portfolio.html` also opens directly from disk, with 
 - Run the production server, visit `/`, `/robots.txt`, `/sitemap.xml`, `/favicon.ico`, and check that `/portfolio.html` redirects. Check the browser console for CSP errors, and verify the font loads from the same origin.
 - In Studio, optionally set a temporary Homepage SEO title and publish, refresh the frontend, check page source, then restore the original value. Do not alter any content solely for testing without owner approval.
 - Recheck wallpaper, refraction, dock, project filters and readiness notification. Run Lighthouse on the deployed production URL; local measurements do not certify deployed performance or real-device graphics quality.
+
+### Optional optical refraction regression test
+
+The glass engine temporarily removes displacement during motion. If frame times require performance mode, it must recover to balanced refraction after settling without overriding the saved Clear glass preference. To check the actual SVG maps, CSS filters, and CSP in Chromium (not only the switch state), run the production server, then in a separate terminal in `apps/web`:
+
+```sh
+npm install --no-save --package-lock=false --workspaces=false playwright-core@1.66.0
+npx playwright-core install chromium
+node test/refraction.browser.mjs
+```
+
+The browser test uses synthetic slow animation frames and fresh desktop/mobile contexts. This optional test-only dependency is not part of the production installation. Set `GLASS_TEST_URL` if testing a different port or deployment.
