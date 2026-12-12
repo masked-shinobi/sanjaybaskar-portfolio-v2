@@ -264,6 +264,10 @@ body.effects-moving #dock,body[data-graphics="performance"] #dock{backdrop-filte
 </main>
 <script>
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
+// SVG backdrop displacement is a Chromium rendering capability. Headless and
+// some embedded Chromium builds do not expose the nonstandard window.chrome.
+const refractionSupported=Boolean((window.chrome||/(?:Chrome|Chromium|HeadlessChrome)\//.test(navigator.userAgent))&&window.CSS?.supports('backdrop-filter','url("#lg")'));
+
 const palettes=[
  ['Iris','#7a4dff','#ff3d8b','#18b4f0','#4f7cff','#ff6fb5','#5b2bd6'],
  ['Ember','#ff4d6d','#ffa02e','#e83fb5','#ff5a3c','#ffb347','#d6336c'],
@@ -284,6 +288,7 @@ function refresh(){
  all('.themes button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===theme)));
  $('.switch')?.setAttribute('aria-checked',String(enabled));
  try{localStorage.setItem(preferenceKey,JSON.stringify({theme,enabled}))}catch{}
+ const dock=$('#dock');if(dock&&$('#lg'))dock.style.backdropFilter=enabled?'url(#lg)':'';
  window.lensApply?.()
 }
 const endpoint="https://m85wpxjx.api.sanity.io/v2025-02-19/data/query/production?query=%2A%5B_type+in+%5B%22profile%22%2C%22homepage%22%2C%22siteSettings%22%2C%22project%22%2C%22experience%22%2C%22skillCategory%22%2C%22education%22%2C%22achievement%22%2C%22certification%22%2C%22service%22%2C%22activity%22%2C%22post%22%5D+%26%26+coalesce%28visible%2Ctrue%29+%26%26+%28_type%21%3D%22post%22+%7C%7C+dateTime%28publishedAt%29%3C%3DdateTime%28now%28%29%29%29%5D+%7C+order%28order+asc%2C_id+asc%29%7B_id%2C_type%2Cname%2Ctitle%2Cheadline%2Cbio%2Cavailability%2Cintro%2CprimaryCta%2CfeaturedProjects%2Csections%2Cgithub%2Clinkedin%2Cemail%2Ccategory%2Csummary%2Ctechnologies%2Cskills%2Corganization%2Cstart%2Cend%2Chighlights%2Cinstitution%2CgraduationYear%2Cissuer%2Cyear%2Crole%2CdateLabel%2Ckind%2CrepositoryUrl%2CdemoUrl%2CcredentialUrl%2C%22image%22%3Acover.asset-%3Eurl%2C%22resumeUrl%22%3Aresume.asset-%3Eurl%2C_type+in+%5B%22homepage%22%2C%22siteSettings%22%5D+%3D%3E+%7Bseo%7Btitle%2Cdescription%2C%22imageUrl%22%3Aimage.asset-%3Eurl%7D%7D%7D&perspective=published";
@@ -532,7 +537,7 @@ function spy(){
 let spyFrame=0;addEventListener('scroll',()=>{if(!spyFrame)spyFrame=requestAnimationFrame(()=>{spyFrame=0;spy()})},{passive:true});
 // edge refraction on the bar (Chromium only; other browsers keep the blur)
 function refract(){
- if(!window.chrome)return;
+ if(!refractionSupported)return;
  const W=dock.offsetWidth,H=dock.offsetHeight,c=document.createElement('canvas');c.width=W;c.height=H;
  const g=c.getContext('2d'),img=g.createImageData(W,H),R=H/2;
  for(let y=0;y<H;y++)for(let X=0;X<W;X++){
@@ -542,7 +547,7 @@ function refract(){
  g.putImageData(img,0,0);
  document.getElementById('lgsvg')?.remove();
  document.body.insertAdjacentHTML('beforeend',`<svg id="lgsvg" width="0" height="0" style="position:absolute"><filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feImage href="${c.toDataURL()}" width="${W}" height="${H}" result="m"/><feDisplacementMap in="SourceGraphic" in2="m" scale="36" xChannelSelector="R" yChannelSelector="G"/></filter></svg>`);
- dock.style.backdropFilter='url(#lg)';
+ dock.style.backdropFilter=enabled?'url(#lg)':'';
 }
 function size(){w=base.offsetWidth/n;x=target=index*w;v=0;paint();refract()}
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(size,180)});size();select(0);spy();
@@ -607,7 +612,7 @@ document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 })();
 
 (()=>{
-if(!window.chrome||!window.IntersectionObserver||!window.ResizeObserver)return;
+if(!refractionSupported||!window.IntersectionObserver||!window.ResizeObserver)return;
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
 svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute';document.body.append(svg);
 const reg=new Map(),cache=new Map(),queue=new Set(),visible=new Set(),observed=new Set();
@@ -670,12 +675,40 @@ function scan(){
  for(const el of observed)if(!el.isConnected){observed.delete(el);visible.delete(el);queue.delete(el);io.unobserve(el);ro.unobserve(el);reg.get(el)?.f.remove();reg.delete(el)}
  progress();
 }
-let settle=0,last=0,slow=0,frames=0,monitor=0;
-function sample(t){if(last){frames++;if(t-last>25)slow++}last=t;if(performance.now()<motionUntil){monitor=requestAnimationFrame(sample);return}monitor=0;
- if(frames>=12&&slow/frames>.35&&quality!=='performance'){quality=quality==='high'?'balanced':'performance';document.body.dataset.graphics=quality;observed.forEach(enqueue)}
- last=slow=frames=0;window.lensApply();progress();schedule();
+let settle=0,last=0,slow=0,frames=0,monitor=0,recovery=0;
+function setQuality(next){
+ if(quality===next)return;
+ quality=next;document.body.dataset.graphics=quality;
+ observed.forEach(enqueue);
+ window.lensApply();progress();schedule();
 }
-function moving(){const first=performance.now()>motionUntil;motionUntil=performance.now()+180;if(first){window.lensApply();document.body.classList.add('effects-moving')}clearTimeout(settle);settle=setTimeout(()=>{document.body.classList.remove('effects-moving');window.lensApply();schedule()},200);if(!monitor)monitor=requestAnimationFrame(sample)}
+function recoverAfterIdle(){
+ clearTimeout(recovery);
+ if(quality!=='performance')return;
+ // Performance mode is a temporary response to demanding movement, not
+ // a permanent loss of the selected optical effect. Resume balanced maps
+ // once movement has stopped; never jump straight back to high quality.
+ recovery=setTimeout(()=>{
+  if(document.hidden)return;
+  if(performance.now()<motionUntil){recoverAfterIdle();return}
+  setQuality('balanced');
+ },450);
+}
+function sample(t){if(last){frames++;if(t-last>25)slow++}last=t;if(performance.now()<motionUntil){monitor=requestAnimationFrame(sample);return}monitor=0;
+ if(frames>=12&&slow/frames>.35&&quality!=='performance')setQuality(quality==='high'?'balanced':'performance');
+ last=slow=frames=0;window.lensApply();progress();schedule();recoverAfterIdle();
+}
+function moving(){
+ clearTimeout(recovery);
+ const first=performance.now()>motionUntil;motionUntil=performance.now()+180;
+ if(first){window.lensApply();document.body.classList.add('effects-moving')}
+ clearTimeout(settle);
+ settle=setTimeout(()=>{document.body.classList.remove('effects-moving');window.lensApply();schedule();recoverAfterIdle()},200);
+ if(!monitor)monitor=requestAnimationFrame(sample)
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)clearTimeout(recovery);else{window.lensApply();recoverAfterIdle();schedule()}
+});
 addEventListener('scroll',moving,{passive:true});addEventListener('pointermove',e=>{if(e.buttons||e.target.closest?.('.dragging,#dock'))moving()},{passive:true});
 document.body.dataset.graphics=quality;
 new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});scan();
