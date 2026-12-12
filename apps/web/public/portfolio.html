@@ -200,7 +200,7 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
 #effects-status{position:fixed;right:12px;top:calc(70px + env(safe-area-inset-top,0px));z-index:30;padding:8px 13px;border-radius:20px;background:#211638e8;color:white;font:12px system-ui;pointer-events:none}
 #effects-status[hidden]{display:none}
 body[data-graphics="performance"] #wall .sh{animation-play-state:paused;filter:none}
-body[data-graphics="performance"] #dock{backdrop-filter:none!important}
+body.effects-moving #dock,body[data-graphics="performance"] #dock{backdrop-filter:none!important}
 </style>
 </head>
 <body>
@@ -574,11 +574,11 @@ document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 })();
 
 (()=>{
-if(!window.chrome)return;
+if(!window.chrome||!window.IntersectionObserver||!window.ResizeObserver)return;
 const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
 svg.setAttribute('width','0');svg.setAttribute('height','0');svg.style.position='absolute';document.body.append(svg);
 const reg=new Map(),cache=new Map(),queue=new Set(),visible=new Set(),observed=new Set();
-let n=0,scheduled=false,working=false,quality=matchMedia('(pointer:coarse)').matches?'balanced':'high',motionUntil=0,readyTimer=0;
+let n=0,scheduled=false,quality=matchMedia('(pointer:coarse)').matches?'balanced':'high',motionUntil=0,readyTimer=0;
 const status=document.createElement('div');status.id='effects-status';status.setAttribute('role','status');document.body.append(status);
 const spec=el=>el.matches('.knob')?{rim:12,scale:26}:el.matches('.hero')?{rim:34,scale:52}:{rim:28,scale:48};
 const idle=fn=>window.requestIdleCallback?requestIdleCallback(fn,{timeout:250}):setTimeout(fn,32);
@@ -586,9 +586,9 @@ function apply(el,r){
  const v=enabled&&visible.has(el)&&quality!=='performance'&&performance.now()>motionUntil&&!el.classList.contains('dragging')?`url(#${r.id})`:'';
  if(el.style.backdropFilter!==v)el.style.backdropFilter=el.style.webkitBackdropFilter=v;
 }
-window.lensApply=()=>reg.forEach((r,el)=>apply(el,r));
+window.lensApply=()=>{reg.forEach((r,el)=>apply(el,r));if(!enabled)status.hidden=true};
 function progress(){
- const total=observed.size,done=[...observed].filter(el=>reg.has(el)&&!queue.has(el)).length;
+ const eligible=[...observed].filter(el=>el.offsetWidth>=8&&el.offsetHeight>=8),total=eligible.length,done=eligible.filter(el=>reg.has(el)&&!queue.has(el)).length;
  clearTimeout(readyTimer);
  if(!total||!enabled||quality==='performance'){status.hidden=true;return}
  status.hidden=false;
@@ -610,7 +610,7 @@ function map(W,H,R,rim){
  g.putImageData(img,0,0);const url=c.toDataURL();cache.set(key,url);if(cache.size>48)cache.delete(cache.keys().next().value);return url;
 }
 function build(el){
- const W=el.offsetWidth,H=el.offsetHeight;if(W<8||H<8)return;
+ const W=el.offsetWidth,H=el.offsetHeight;if(W<8||H<8){return}
  const o=spec(el),R=Math.min(parseFloat(getComputedStyle(el).borderTopLeftRadius)||0,W/2,H/2);
  const ratio=Math.min(quality==='high'?.65:.4,360/Math.max(W,H));
  const w=Math.max(8,Math.round(W*ratio)),h=Math.max(8,Math.round(H*ratio));
@@ -642,7 +642,7 @@ function sample(t){if(last){frames++;if(t-last>25)slow++}last=t;if(performance.n
  if(frames>=12&&slow/frames>.35&&quality!=='performance'){quality=quality==='high'?'balanced':'performance';document.body.dataset.graphics=quality;observed.forEach(enqueue)}
  last=slow=frames=0;window.lensApply();progress();schedule();
 }
-function moving(){const first=performance.now()>motionUntil;motionUntil=performance.now()+180;if(first)window.lensApply();clearTimeout(settle);settle=setTimeout(()=>{window.lensApply();schedule()},200);if(!monitor)monitor=requestAnimationFrame(sample)}
+function moving(){const first=performance.now()>motionUntil;motionUntil=performance.now()+180;if(first){window.lensApply();document.body.classList.add('effects-moving')}clearTimeout(settle);settle=setTimeout(()=>{document.body.classList.remove('effects-moving');window.lensApply();schedule()},200);if(!monitor)monitor=requestAnimationFrame(sample)}
 addEventListener('scroll',moving,{passive:true});addEventListener('pointermove',e=>{if(e.buttons||e.target.closest?.('.dragging,#dock'))moving()},{passive:true});
 document.body.dataset.graphics=quality;
 new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});scan();
