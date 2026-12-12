@@ -45,7 +45,7 @@ The HTML preview at `public/portfolio.html` also opens directly from disk, with 
 
 ### Optional optical refraction regression test
 
-The glass engine temporarily removes displacement during motion. If frame times require performance mode, it must recover to balanced refraction after settling without overriding the saved Clear glass preference. To check the actual SVG maps, CSS filters, and CSP in Chromium (not only the switch state), run the production server, then in a separate terminal in `apps/web`:
+The Clear glass preference controls all glass surfaces through one CSS mode. SVG displacement remains attached during scrolling and dragging; lower graphics tiers reduce map sampling resolution without changing the optical strength or switching refraction off. Shared filters are cached by geometry, prewarmed near the viewport, and swapped only after their replacement is ready. To check actual SVG maps, every surface, active scrolling, pointer/keyboard/touch switch behavior, and CSP in Chromium, run the production server, then in a separate terminal in `apps/web`:
 
 ```sh
 npm install --no-save --package-lock=false --workspaces=false playwright-core@1.66.0
@@ -53,4 +53,4 @@ npx playwright-core install chromium
 node test/refraction.browser.mjs
 ```
 
-The browser test uses synthetic slow animation frames and fresh desktop/mobile contexts. This optional test-only dependency is not part of the production installation. Set `GLASS_TEST_URL` if testing a different port or deployment.
+The browser test uses both real scroll samples and synthetic slow animation frames in fresh desktop/mobile contexts. This optional test-only dependency is not part of the production installation. Set `GLASS_TEST_URL` if testing a different port or deployment.
