@@ -238,6 +238,31 @@ body.clear [data-glass-surface]{backdrop-filter:var(--glass-optic,none);-webkit-
 body:not(.clear) [data-glass-surface]{backdrop-filter:none;-webkit-backdrop-filter:none}
 body.clear .switch:not(.held) .knob{background:linear-gradient(135deg,#fffffff0,#ffffffbd)}
 body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-state:paused}
+/* Hidden Studio shortcut: no layout impact while the dialog is closed. */
+#name{touch-action:manipulation;cursor:pointer}
+#admin-dialog{width:min(368px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:25px;border-radius:34px;border:1px solid #ffffff7a;background:linear-gradient(145deg,#fff2,#fff0),#20183fe8;color:white;box-shadow:0 22px 80px #12052b90,inset 0 1px 0 #ffffff70;text-shadow:none;overscroll-behavior:contain;font-family:var(--display);text-align:center}
+#admin-dialog::backdrop{background:#180d394f;backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+#admin-dialog[open]{animation:admin-appear .24s var(--ease) both}
+@keyframes admin-appear{from{opacity:0;transform:translateY(11px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.admin-dialog-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;color:#ffffffc9;font:600 .75rem/1.2 var(--display);letter-spacing:.09em;text-transform:uppercase}
+.admin-close{width:36px;height:36px;border-radius:50%;background:#ffffff16;border:1px solid #ffffff36;font-size:24px;line-height:1}
+.admin-lock{width:52px;height:52px;display:grid;place-items:center;margin:0 auto 11px;border-radius:18px;border:1px solid #ffffff45;background:linear-gradient(135deg,#ffffff32,#ffffff0c);box-shadow:inset 0 1px 0 #ffffff50}
+#admin-dialog h2{font-size:28px;line-height:1.1;letter-spacing:-.04em}
+.admin-hint{font-size:14px;color:#ffffffbd;margin-top:6px}
+.admin-pin-row{margin:19px 0 12px;display:flex;justify-content:center}
+#admin-pin{width:100%;max-width:260px;height:48px;border-radius:18px;border:1px solid #ffffff42;background:#0c092c53;box-shadow:inset 0 2px 6px #0002;text-align:center;letter-spacing:.55em;text-indent:.55em;font:600 24px/1 var(--display);letter-spacing:.55em;color:white;-webkit-text-security:disc;outline-offset:3px;font-variant-numeric:tabular-nums}
+#admin-pin::placeholder{color:#fff5;letter-spacing:.55em}
+.admin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.admin-pad button{display:grid;place-items:center;min-height:49px;border:1px solid #ffffff36;border-radius:20px;background:linear-gradient(150deg,#ffffff26,#ffffff0e);box-shadow:inset 0 1px 0 #ffffff29;font-size:23px;font-weight:600;transition:transform .18s var(--ease),background .18s;color:#fff;touch-action:manipulation}
+.admin-pad button:active,.admin-close:active{transform:scale(.94);background:#ffffff35}
+.admin-pad button:disabled{opacity:.4;cursor:not-allowed}
+.admin-pad button[data-admin-key="back"]{font-size:19px;grid-column:3}
+.admin-pad button[data-admin-key="0"]{grid-column:2}
+#admin-message{min-height:36px;font-size:13px;line-height:1.35;color:#ffdcdf;margin:12px 0 7px}
+#admin-unlock{width:100%;border:0;min-height:48px;border-radius:24px;background:#fff;color:#3a1c80;font-weight:700;touch-action:manipulation;transition:opacity .18s,transform .18s var(--ease)}
+#admin-unlock:disabled{opacity:.4;cursor:not-allowed}#admin-unlock:active:not(:disabled){transform:scale(.97)}
+@media(max-height:620px){#admin-dialog{padding:16px;border-radius:25px}.admin-lock{display:none}.admin-dialog-top{margin-bottom:8px}.admin-pin-row{margin:12px 0 8px}.admin-pad button{min-height:40px}#admin-message{min-height:22px;margin:7px 0}}
+@media(prefers-reduced-motion:reduce){#admin-dialog[open]{animation:none}.admin-pad button,#admin-unlock{transition:none}}
 </style>
 </head>
 <body>
@@ -266,6 +291,22 @@ body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-
 </div></section>
 <div id="content"></div>
 </main>
+<dialog id="admin-dialog" aria-labelledby="admin-title" aria-describedby="admin-hint">
+ <div class="admin-dialog-top"><span>Private workspace</span><button class="admin-close" id="admin-close" type="button" aria-label="Close admin access">×</button></div>
+ <div class="admin-lock" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg></div>
+ <h2 id="admin-title">Enter passcode</h2>
+ <p class="admin-hint" id="admin-hint">Unlock your portfolio studio.</p>
+ <div class="admin-pin-row"><input id="admin-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" aria-label="Six-digit passcode" placeholder="••••••"></div>
+ <div class="admin-pad" role="group" aria-label="Numeric keypad">
+  <button type="button" data-admin-key="1">1</button><button type="button" data-admin-key="2">2</button><button type="button" data-admin-key="3">3</button>
+  <button type="button" data-admin-key="4">4</button><button type="button" data-admin-key="5">5</button><button type="button" data-admin-key="6">6</button>
+  <button type="button" data-admin-key="7">7</button><button type="button" data-admin-key="8">8</button><button type="button" data-admin-key="9">9</button>
+  <button type="button" data-admin-key="0">0</button><button type="button" data-admin-key="back" aria-label="Delete last digit">⌫</button>
+ </div>
+ <p id="admin-message" role="status" aria-live="polite"></p>
+ <button type="button" id="admin-unlock" disabled>Unlock</button>
+</dialog>
+
 <script>
 const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s));
 // SVG backdrop displacement is a Chromium rendering capability. Headless and
@@ -572,7 +613,7 @@ function release(e){
 }
 document.addEventListener('pointerdown',e=>{
  const el=e.target.closest('.tile,.hero');
- if(!el||e.button||c||e.target.closest('a,button,input'))return;
+ if(!el||e.button||c||e.target.closest('a,button,input,#name'))return;
  const s=get(el);s.tp=1;wake(s);
  c={el,s,id:e.pointerId,sx:e.clientX,sy:e.clientY,on:false,timer:0};
  if(e.pointerType!=='mouse')c.timer=setTimeout(()=>{lift();navigator.vibrate?.(10)},180);
@@ -791,6 +832,60 @@ sw.onpointerup=e=>end(e,false);sw.onpointercancel=e=>end(e,true);sw.onlostpointe
 if(window.ResizeObserver)new ResizeObserver(()=>{if(pointer===null){T=travel();t=enabled?T:0;wake()}}).observe(sw);
 set(enabled);
 })();
+// Intentional Easter egg: ten successive taps/keyboard activations on the hero name.
+(()=>{
+ const name=$('#name'),dialog=$('#admin-dialog'),pin=$('#admin-pin'),message=$('#admin-message'),unlock=$('#admin-unlock'),keys=all('[data-admin-key]');
+ if(!name||!dialog||typeof dialog.showModal!=='function')return;
+ let taps=0,lastTap=0,request=null,attemptSerial=0,lockedUntil=0,unlockTimer=0;
+ name.tabIndex=0;
+ const reset=()=>{taps=0;lastTap=0};
+ function state(){
+  const blocked=Boolean(request)||Date.now()<lockedUntil;
+  pin.disabled=blocked;keys.forEach(key=>{key.disabled=blocked});unlock.disabled=blocked||!/^\d{6}$/.test(pin.value);
+ }
+ function close(){if(dialog.open)dialog.close()}
+ function open(){
+  reset();pin.value='';message.textContent=Date.now()<lockedUntil?'Too many attempts. Try again later.':'';state();dialog.showModal();
+  // Avoid unnecessarily opening the native keyboard on touch; the keypad is available.
+  if(matchMedia('(pointer:fine)').matches&&!pin.disabled)pin.focus();else $('#admin-close').focus();
+ }
+ function tap(){
+  if(dialog.open)return;
+  const now=performance.now();if(now-lastTap>3000)taps=0;lastTap=now;
+  if(++taps===10)open();
+ }
+ name.addEventListener('click',tap);
+ name.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&!event.repeat){event.preventDefault();tap()}});
+ name.addEventListener('blur',reset);
+ $('#admin-close').addEventListener('click',close);
+ dialog.addEventListener('click',event=>{if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)close()}});
+ dialog.addEventListener('close',()=>{++attemptSerial;request?.abort();request=null;pin.value='';message.textContent='';unlock.textContent='Unlock';reset();state();name.focus({preventScroll:true})});
+ function edit(){pin.value=pin.value.replace(/\D/g,'').slice(0,6);message.textContent='';state();if(/^\d{6}$/.test(pin.value))queueMicrotask(submit)}
+ pin.addEventListener('input',edit);
+ pin.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submit()}});
+ keys.forEach(key=>key.addEventListener('click',()=>{if(request||Date.now()<lockedUntil)return;const digit=key.dataset.adminKey;pin.value=digit==='back'?pin.value.slice(0,-1):(pin.value+digit).slice(0,6);edit()}));
+ async function submit(){
+  if(!dialog.open||request||Date.now()<lockedUntil||!/^\d{6}$/.test(pin.value))return;
+  const submitted=pin.value,serial=++attemptSerial;pin.value='';request=new AbortController();const active=request;const timeout=setTimeout(()=>active.abort(),8000);state();unlock.textContent='Checking…';message.textContent='';
+  try{
+   const response=await fetch('/api/admin-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:submitted}),cache:'no-store',signal:request.signal});
+   const data=await response.json();
+   if(serial!==attemptSerial||!dialog.open)return;
+   if(response.ok&&data.ok===true&&typeof data.url==='string'){
+    const target=new URL(data.url);
+    if(target.origin==='https://sanjaybaskar-portfolio-studio.vercel.app'&&target.pathname==='/'&&!target.search&&!target.hash&&!target.username&&!target.password){message.textContent='Opening Studio…';location.assign(target.href);return}
+   }
+   if(response.status===429){
+    const seconds=Math.min(300,Math.max(1,Number(response.headers.get('Retry-After'))||300));lockedUntil=Date.now()+seconds*1000;
+    message.textContent='Too many attempts. Try again in '+seconds+' seconds.';
+    clearTimeout(unlockTimer);unlockTimer=setTimeout(()=>{if(dialog.open){message.textContent='';state()}},seconds*1000);
+   }else message.textContent=response.status===401?'Incorrect passcode. Try again.':'Admin access is temporarily unavailable.';
+  }catch{if(serial===attemptSerial&&dialog.open)message.textContent='Unable to verify. Try again.'}
+  finally{clearTimeout(timeout);if(serial===attemptSerial&&dialog.open){request=null;unlock.textContent='Unlock';state();if(matchMedia('(pointer:fine)').matches&&!pin.disabled)pin.focus()}}
+ }
+ unlock.addEventListener('click',submit);
+})();
 </script>
 </body>
 </html>
+

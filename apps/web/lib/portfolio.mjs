@@ -53,6 +53,8 @@ export async function getRows(template, token, fetcher = fetch) {
   }
 }
 export function renderPortfolio(template, rows) {
+  // Defense in depth: admin settings must never enter the rendered snapshot.
+  rows = rows.filter(row => row?._type !== 'adminAccess' && row?._id !== 'adminAccess')
   const one = id => rows.find(row => row._id === id) || {}
   const profile = one('profile'), home = one('homepage'), settings = one('siteSettings')
   const edu = rows.find(row => row._type === 'education')
@@ -110,3 +112,4 @@ export function securityPolicy(html) {
     "connect-src 'self'", "frame-src 'none'", "worker-src 'none'"
   ].join('; ')
 }
+
