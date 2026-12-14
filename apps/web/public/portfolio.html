@@ -224,6 +224,14 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
  .win{padding:16px 26px}.pdetail{min-height:300px}
 }
 @media(max-width:700px){:root{--w:90vw}.pdetail{min-height:300px}}
+/* Phone widths use native vertical scrolling. Keep the hero framing and
+   reserve space under the final section for the floating dock. */
+@media(max-width:700px){
+ html{scroll-snap-type:none}
+ .sec{scroll-snap-align:none;scroll-snap-stop:normal}
+ #content>.sec{min-height:0;padding-block:32px}
+ #content>.sec:last-child{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+}
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{animation:none!important;transition:none!important}
  html{scroll-behavior:auto}
@@ -556,6 +564,7 @@ for(const [i,p] of palettes.entries()){
 }
 populate(snapshot);
 
+const phoneLayout=matchMedia('(max-width:700px)');
 /* scroll reveal: each section's content settles in once, when its screen arrives */
 (()=>{
  const secs=all('.sec');
@@ -564,8 +573,16 @@ populate(snapshot);
  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
  secs.forEach(s=>io.observe(s));
  /* wallpaper drifts a little as you travel down the page */
- const root=document.documentElement;let pr=0;
- addEventListener('scroll',()=>{if(pr)return;pr=requestAnimationFrame(()=>{pr=0;const m=root.scrollHeight-innerHeight;root.style.setProperty('--p',m>0?(scrollY/m).toFixed(4):0)})},{passive:true});
+ const root=document.documentElement,wall=$('#wall');let pr=0;
+ phoneLayout.addEventListener('change',()=>{
+  const m=root.scrollHeight-innerHeight;
+  wall.style.removeProperty('--p');
+  root.style.setProperty('--p',m>0?(scrollY/m).toFixed(4):'0');
+ });
+ addEventListener('scroll',()=>{if(pr)return;pr=requestAnimationFrame(()=>{pr=0;const m=root.scrollHeight-innerHeight;const value=m>0?(scrollY/m).toFixed(4):'0';
+ // Limit inherited style invalidation to the wallpaper on phones.
+ if(phoneLayout.matches)wall.style.setProperty('--p',value);
+ else root.style.setProperty('--p',value)})},{passive:true});
 })();
 
 (()=>{
@@ -595,6 +612,7 @@ const wake=()=>{raf||=requestAnimationFrame(tick)};
 function select(i){index=i;target=i*w;[...base.children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));wake()}
 function go(i){
  select(i);lock=Date.now()+900;
+ if(phoneLayout.matches)setTimeout(()=>{if(phoneLayout.matches)spy()},910);
  const id=items[i][0];
  if(id==='top')scrollTo({top:0,behavior:calm?'auto':'smooth'});else document.getElementById(id).scrollIntoView({behavior:calm?'auto':'smooth'});
 }
@@ -606,14 +624,17 @@ dock.onpointerup=()=>{if(!down)return;down=false;go(nearest());navigator.vibrate
 dock.onpointercancel=()=>{down=false;select(index)};
 function spy(){
  if(down||Date.now()<lock)return;
- let i=0;items.forEach(([id],j)=>{if(j&&document.getElementById(id).getBoundingClientRect().top<innerHeight*.4)i=j});
+ let i=0;
+ const marker=phoneLayout.matches?Math.min(innerHeight*.4,160):innerHeight*.4;
+ items.forEach(([id],j)=>{if(j&&document.getElementById(id).getBoundingClientRect().top<marker)i=j});
  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)i=n-1;
  if(i!==index)select(i);
 }
+addEventListener('touchstart',()=>{if(phoneLayout.matches)lock=0},{passive:true});
 let spyFrame=0;addEventListener('scroll',()=>{if(!spyFrame)spyFrame=requestAnimationFrame(()=>{spyFrame=0;spy()})},{passive:true});
 function size(){w=base.offsetWidth/n;x=target=index*w;v=0;paint()}
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(size,180)});size();select(0);spy();
-addEventListener('pointermove',e=>{const el=e.target.closest?.('.glass,.tile,#dock');if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--mx',e.clientX-r.left+'px');el.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
+addEventListener('pointermove',e=>{if(phoneLayout.matches&&e.pointerType==='touch')return;const el=e.target.closest?.('.glass,.tile,#dock');if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--mx',e.clientX-r.left+'px');el.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
 })();
 
 (()=>{
@@ -638,16 +659,20 @@ function setHov(el){
  if(hov){hov.classList.remove('lit');const s=get(hov);s.trx=s.tr=0;wake(s)}
  hov=el;if(el)el.classList.add('lit');
 }
-function lift(){c.on=true;c.s.drag=true;c.el.classList.add('dragging');wake(c.s)}
+// Avoid a document-wide blocking touchmove listener on ordinary phone swipes.
+function holdMove(e){if(c?.on&&e.cancelable)e.preventDefault()}
+function lift(){
+ if(phoneLayout.matches)c.el.addEventListener('touchmove',holdMove,{passive:false});
+ c.s.tp=1;c.on=true;c.s.drag=true;c.el.classList.add('dragging');wake(c.s)}
 function release(e){
  if(!c||e.pointerId!==c.id)return;
- clearTimeout(c.timer);const s=c.s;c=null;
+ clearTimeout(c.timer);c.el.removeEventListener('touchmove',holdMove);const s=c.s;c=null;
  s.drag=false;s.tx=s.ty=s.trx=s.tr=s.tp=0;wake(s);
 }
 document.addEventListener('pointerdown',e=>{
  const el=e.target.closest('.tile,.hero');
  if(!el||e.button||c||e.target.closest('a,button,input,#name'))return;
- const s=get(el);s.tp=1;wake(s);
+ const s=get(el);if(!phoneLayout.matches||e.pointerType!=='touch'){s.tp=1;wake(s)}
  c={el,s,id:e.pointerId,sx:e.clientX,sy:e.clientY,on:false,timer:0};
  if(e.pointerType!=='mouse')c.timer=setTimeout(()=>{lift();navigator.vibrate?.(10)},180);
 });
@@ -668,7 +693,11 @@ document.addEventListener('pointermove',e=>{
 },{passive:true});
 document.documentElement.addEventListener('pointerleave',()=>setHov(null));
 addEventListener('pointerup',release);addEventListener('pointercancel',release);
-document.addEventListener('touchmove',e=>{if(c?.on)e.preventDefault()},{passive:false});
+function syncTouchPolicy(){
+ document.removeEventListener('touchmove',holdMove);
+ if(!phoneLayout.matches)document.addEventListener('touchmove',holdMove,{passive:false});
+}
+phoneLayout.addEventListener('change',syncTouchPolicy);syncTouchPolicy();
 document.addEventListener('dragstart',e=>{if(e.target.closest('.tile'))e.preventDefault()});
 document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 })();
@@ -734,12 +763,15 @@ function installWallpaperRefraction(){
   for(const el of near){
    const r=registry.get(el);if(!r||!el.isConnected)continue;
    const W=el.clientWidth,H=el.clientHeight;if(W<8||H<8)continue;
-   const box=el.getBoundingClientRect(),style=getComputedStyle(el),radius=Math.min(parseFloat(style.borderTopLeftRadius)||0,W/2,H/2);
+   const box=el.getBoundingClientRect();
+   // Once prepared, skip offscreen samples. Refresh before the rim enters view.
+   if(phoneLayout.matches&&r.layer&&(box.bottom < -96||box.top > innerHeight+96))continue;
+   const style=getComputedStyle(el),radius=Math.min(parseFloat(style.borderTopLeftRadius)||0,W/2,H/2);
    visible.push({el,r,W,H,box,radius,position:style.position});
   }
   // Batch geometry reads before updating SVG attributes to avoid forced reflows.
   for(const {el,r,W,H,box,radius,position} of visible){
-   if(r.layer?.parentNode!==el){r.layer=null;r.key='';prepare(el,r,position)}
+   if(r.layer?.parentNode!==el){r.layer=null;r.key='';r.sampleKey=null;prepare(el,r,position)}
    const key=[W,H,radius].join(':');
    if(key!==r.key){
     r.layer.setAttribute('viewBox',`0 0 ${W} ${H}`);
@@ -747,6 +779,11 @@ function installWallpaperRefraction(){
     r.bands.forEach((b,i)=>{const g=r.geometry[i];b.path.setAttribute('d',wallLensPath(W,H,radius,g.outer)+' '+wallLensPath(W,H,radius,g.inner));b.band.setAttribute('opacity',g.opacity)});
     r.key=key;
    }
+   if(phoneLayout.matches){
+    const sampleKey=[key,wr.left,wr.top,wr.width,wr.height,box.left,box.top,box.width,box.height].join(':');
+    if(r.sampleKey===sampleKey)continue;
+    r.sampleKey=sampleKey;
+   }else r.sampleKey=null;
    r.bands.forEach((b,i)=>{const g=r.geometry[i],m=wallLensSample(wr,box,W,H,g.scale);for(const [k,v] of Object.entries(m)){const val=v.toFixed(2);if(b.sample.getAttribute(k)!==val)b.sample.setAttribute(k,val)}});
   }
   if(performance.now()<until)frame=requestAnimationFrame(update);
@@ -776,7 +813,11 @@ function installWallpaperRefraction(){
  addEventListener('keydown',()=>wake(800),{passive:true});
  document.addEventListener('visibilitychange',()=>wake());
  window.lensApply=()=>{if(enabled){scan();wake(240)}else{cancelAnimationFrame(frame);frame=0;until=0}};
- new MutationObserver(scan).observe(document.getElementById('content'),{childList:true,subtree:true});
+ new MutationObserver(changes=>{
+  // Ignore the renderer's own inserted layers, but handle CMS replacements.
+  if(phoneLayout.matches&&changes.every(c=>!c.removedNodes.length&&[...c.addedNodes].every(node=>node.classList?.contains('wall-refraction'))))return;
+  scan();
+ }).observe(document.getElementById('content'),{childList:true,subtree:true});
  scan();
 }
 
@@ -867,35 +908,57 @@ function schedule(){
  if(scheduled||!queue.size)return;
  scheduled=true;idle(deadline=>{
   scheduled=false;
-  const start=performance.now();let count=0;
+  const start=performance.now(),phone=phoneLayout.matches;let count=0;
   do{
    const el=[...queue].find(e=>near.has(e)&&!records.get(e)?.entry)||[...queue].find(e=>near.has(e))||queue.values().next().value;
    if(!el)break;
    queue.delete(el);build(el);count++;
-  }while(queue.size&&count<4&&performance.now()-start<6&&deadline.timeRemaining()>1);
+  }while(queue.size&&count<(phone?2:4)&&performance.now()-start<(phone?3:6)&&deadline.timeRemaining()>1);
   progress();schedule();
  });
 }
 function enqueue(el){if(records.has(el)){queue.add(el);schedule()}}
+function prepareNear(el){
+ const r=records.get(el);if(!r||r.entry)return;
+ if(phoneLayout.matches){
+  const box=el.getBoundingClientRect();
+  if(box.bottom < -96||box.top>innerHeight+96||box.right<0||box.left>innerWidth){enqueue(el);return}
+ }
+ queue.delete(el);build(el);
+}
 const io=new IntersectionObserver(es=>{
  // Intersection only decides preparation priority. Prepared surfaces keep
  // their filter references even when offscreen; the browser culls painting.
  for(const {target:el,isIntersecting} of es){
-  if(isIntersecting){near.add(el);if(!records.get(el)?.entry){queue.delete(el);build(el)}}
+  if(isIntersecting){near.add(el);prepareNear(el)}
   else near.delete(el);
  }
  progress();schedule();
 },{rootMargin:'100% 0px'});
+// An idle job may still be pending during a fast fling. Promote only the
+// approaching surfaces and leave all previously installed filters in place.
+let urgent;
+function watchApproaching(){
+ urgent?.disconnect();urgent=null;
+ if(!phoneLayout.matches)return;
+ urgent=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries)if(isIntersecting&&records.has(target)&&!records.get(target).entry){
+   queue.delete(target);build(target);
+  }
+ },{rootMargin:'96px 0px'});
+ for(const el of records.keys())urgent.observe(el);
+}
+phoneLayout.addEventListener('change',watchApproaching);watchApproaching();
 const ro=new ResizeObserver(es=>{for(const {target:el} of es){
  const r=records.get(el);if(!r)continue;
  r.sized=el.offsetWidth>=8&&el.offsetHeight>=8;
- if(near.has(el)&&!r.entry){queue.delete(el);build(el)}else enqueue(el);
+ if(near.has(el)&&!r.entry)prepareNear(el);else enqueue(el);
  }progress()});
 function scan(){
  for(const el of document.querySelectorAll(surfaceSelector)){
   if(records.has(el))continue;
   const r={sized:el.offsetWidth>=8&&el.offsetHeight>=8,entry:null};records.set(el,r);
-  el.setAttribute('data-glass-surface','');io.observe(el);ro.observe(el);
+  el.setAttribute('data-glass-surface','');io.observe(el);ro.observe(el);urgent?.observe(el);
   const box=el.getBoundingClientRect();
   if(box.bottom>=0&&box.top<=innerHeight&&box.right>=0&&box.left<=innerWidth){
    near.add(el);build(el);
@@ -903,7 +966,7 @@ function scan(){
  }
  for(const [el,r] of records)if(!el.isConnected){
   if(r.entry)r.entry.refs--;
-  records.delete(el);near.delete(el);queue.delete(el);io.unobserve(el);ro.unobserve(el);
+  records.delete(el);near.delete(el);queue.delete(el);io.unobserve(el);ro.unobserve(el);urgent?.unobserve(el);
  }
  trimCache();progress();schedule();
 }
