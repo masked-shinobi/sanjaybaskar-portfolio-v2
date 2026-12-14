@@ -301,16 +301,6 @@ body.clear[data-graphics="performance"].effects-moving #wall .sh{animation-play-
 #admin-unlock:disabled{opacity:.4;cursor:not-allowed}#admin-unlock:active:not(:disabled){transform:scale(.97)}
 @media(max-height:620px){#admin-dialog{padding:16px;border-radius:25px}.admin-lock{display:none}.admin-dialog-top{margin-bottom:8px}.admin-pin-row{margin:12px 0 8px}.admin-pad button{min-height:40px}#admin-message{min-height:22px;margin:7px 0}}
 @media(prefers-reduced-motion:reduce){#admin-dialog[open]{animation:none}.admin-pad button,#admin-unlock{transition:none}}
-/* Dock-only optical finish: neutral glass body and a clear, curved lens.
-   The existing displacement / wallpaper sampling engines remain active. */
-#dock{background:linear-gradient(180deg,#ffffff24,#ffffff0b 52%,#ffffff12),#17132238;border-color:#ffffff38;box-shadow:0 8px 24px #180c3538,inset 0 1px 0 #ffffff38}
-#lens{border-radius:30px;background:linear-gradient(180deg,#ffffff12,transparent 30%,transparent 70%,#ffffff0b);box-shadow:none;transform-origin:center;isolation:isolate}
-#lens .row{z-index:1}
-#lens::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;border:1px solid #ffffff30;box-shadow:inset 0 1px 1px #ffffff60,inset 0 -1px 1px #16122270}
-body.clear #lens::after{border-color:#19132966;box-shadow:inset 0 1px 1px #ffffffa0,inset 0 3px 5px -3px #ffffffc0,inset 0 -2px 3px #140b2b70,0 1px 1px #ffffff28}
-body.clear:not([data-glass-engine="svg"]) #dock{box-shadow:0 8px 24px #180c3538,inset 0 1px 0 #ffffff38}
-body.clear:not([data-glass-engine="svg"]) #lens{--compatible-optic:blur(1px) saturate(1.12);box-shadow:none}
-body.clear[data-wall-lens-mode="geometry"] #lens{--compatible-optic:blur(1px) saturate(1.12)}
 </style>
 </head>
 <body>
@@ -605,31 +595,20 @@ items.forEach(([id,label],i)=>{const b=element('button');b.innerHTML=icon(id);b.
 lens.append(mag);dock.append(base,lens);document.body.append(dock);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let w=0,x=0,v=0,target=0,press=0,pv=0,index=0,down=false,lock=0,raf=0;
-// A single capsule moves as a coherent optical surface. No velocity-driven
-// anisotropic stretching: the icon field stays aligned with the base row.
-let lastTick=0,lastMask='';
 function paint(){
- const p=Math.max(0,Math.min(1,press)),scale=1+p*.055,z=1+p*.025;
- lens.style.transform=`translate3d(${5+x}px,0,0) scale(${scale})`;
- mag.style.transformOrigin=`${x+w/2}px 50%`;
- mag.style.transform=`translate3d(${-x}px,0,0) scale(${z/scale})`;
- const l=x+w/2-w*scale/2,r=l+w*scale;
- const mask=`linear-gradient(90deg,#000 ${l}px,transparent ${l}px,transparent ${r}px,#000 ${r}px)`;
- if(mask!==lastMask){base.style.webkitMaskImage=base.style.maskImage=mask;lastMask=mask}
+ const stretch=Math.min(Math.abs(v)*.018,.28),sx=1+press*.12+stretch,sy=1+press*.2-stretch*.45,z=1+press*.16;
+ lens.style.width=w+'px';lens.style.transform=`translateX(${5+x}px) scale(${sx},${sy})`;
+ mag.style.width=w*n+'px';mag.style.transformOrigin=`${x+w/2}px 50%`;mag.style.transform=`translateX(${-x}px) scale(${z/sx},${z/sy})`;
+ const l=x+w/2-w*sx/2,r=l+w*sx;
+ base.style.webkitMaskImage=base.style.maskImage=`linear-gradient(90deg,#000 ${l}px,transparent ${l}px,transparent ${r}px,#000 ${r}px)`;
 }
-function tick(t){
- const dt=lastTick?Math.min(32,Math.max(1,t-lastTick))/16.667:1;lastTick=t;
- // Time-normalized critically damped spring, stable at 60/120 Hz.
- const spring=(pos,vel,goal,omega)=>{
-  const d=pos-goal,k=vel+omega*d,e=Math.exp(-omega*dt);
-  return [goal+(d+k*dt)*e,(vel-omega*k*dt)*e];
- };
- [x,v]=spring(x,v,target,.24);[press,pv]=spring(press,pv,down?1:0,.32);
- const busy=Math.abs(v)+Math.abs(target-x)>.025||Math.abs(pv)+Math.abs((down?1:0)-press)>.002;
- if(calm||!busy){x=target;press=calm?0:(down?1:0);v=pv=0;lastTick=0;raf=0;paint();return}
- paint();raf=requestAnimationFrame(tick);
+function tick(){
+ v=(v+(target-x)*.12)*.72;x+=v;pv=(pv+((down?1:0)-press)*.18)*.68;press+=pv;
+ if(calm){x=target;v=press=pv=0}
+ paint();
+ raf=Math.abs(v)+Math.abs(target-x)+Math.abs(pv)>.05?requestAnimationFrame(tick):0;
 }
-const wake=()=>{if(!raf){lastTick=0;raf=requestAnimationFrame(tick)}};
+const wake=()=>{raf||=requestAnimationFrame(tick)};
 function select(i){index=i;target=i*w;[...base.children].forEach((b,j)=>b.setAttribute('aria-current',String(i===j)));wake()}
 function go(i){
  select(i);lock=Date.now()+900;
@@ -642,7 +621,7 @@ const nearest=()=>Math.max(0,Math.min(n-1,Math.round(target/w)));
 dock.onpointerdown=e=>{if(e.button)return;down=true;dock.setPointerCapture(e.pointerId);target=at(e);wake()};
 dock.onpointermove=e=>{if(down){target=at(e);wake()}};
 dock.onpointerup=()=>{if(!down)return;down=false;go(nearest());navigator.vibrate?.(8)};
-dock.onpointercancel=dock.onlostpointercapture=()=>{if(down){down=false;select(index)}};
+dock.onpointercancel=()=>{down=false;select(index)};
 function spy(){
  if(down||Date.now()<lock)return;
  let i=0;
@@ -653,7 +632,7 @@ function spy(){
 }
 addEventListener('touchstart',()=>{if(phoneLayout.matches)lock=0},{passive:true});
 let spyFrame=0;addEventListener('scroll',()=>{if(!spyFrame)spyFrame=requestAnimationFrame(()=>{spyFrame=0;spy()})},{passive:true});
-function size(){w=base.offsetWidth/n;lens.style.width=w+'px';mag.style.width=w*n+'px';x=target=index*w;v=0;paint()}
+function size(){w=base.offsetWidth/n;x=target=index*w;v=0;paint()}
 let resizeTimer;addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(size,180)});size();select(0);spy();
 addEventListener('pointermove',e=>{if(phoneLayout.matches&&e.pointerType==='touch')return;const el=e.target.closest?.('.glass,.tile,#dock');if(!el)return;const r=el.getBoundingClientRect();el.style.setProperty('--mx',e.clientX-r.left+'px');el.style.setProperty('--my',e.clientY-r.top+'px')},{passive:true});
 })();
@@ -727,8 +706,8 @@ document.addEventListener('contextmenu',e=>{if(c?.on)e.preventDefault()});
 // Instead, share the actual wallpaper SVG and resample it through concentric
 // optical bands, with stronger geometric magnification toward the curved rim.
 // This warps real wallpaper pixels/paths, not text or a blurred screenshot.
-function wallLensGeometry(W,H,R,dockLens=false){
- const span=Math.min(W,H),rim=dockLens?Math.min(12,span*.22):Math.min(28,span*.27),r=Math.min(R,span/2);
+function wallLensGeometry(W,H,R){
+ const span=Math.min(W,H),rim=Math.min(28,span*.27),r=Math.min(R,span/2);
  return [0,.32,.66].map((start,i)=>{
   const end=[.32,.66,1][i],dist=[.9,.48,.18][i]*rim;
   return {outer:rim*start,inner:rim*end,scale:1+2*dist/span,opacity:[.82,.58,.32][i],radius:r};
@@ -796,7 +775,7 @@ function installWallpaperRefraction(){
    const key=[W,H,radius].join(':');
    if(key!==r.key){
     r.layer.setAttribute('viewBox',`0 0 ${W} ${H}`);
-    r.geometry=wallLensGeometry(W,H,radius,el.id==='lens');
+    r.geometry=wallLensGeometry(W,H,radius);
     r.bands.forEach((b,i)=>{const g=r.geometry[i];b.path.setAttribute('d',wallLensPath(W,H,radius,g.outer)+' '+wallLensPath(W,H,radius,g.inner));b.band.setAttribute('opacity',g.opacity)});
     r.key=key;
    }
@@ -862,7 +841,7 @@ function spec(el,W,H){
  if(el.matches('.hero'))return {rim:34,scale:52};
  if(el.matches('.tile'))return {rim:28,scale:48};
  if(el.id==='dock')return {rim:20,scale:36};
- if(el.id==='lens')return {rim:Math.min(12,span*.22),scale:22};
+ if(el.id==='lens')return {rim:Math.min(18,span*.43),scale:26};
  return {rim:Math.min(20,span*.43),scale:Math.min(26,span*.52)};
 }
 function progress(){
