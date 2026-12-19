@@ -230,6 +230,7 @@ header{position:absolute;z-index:5;top:env(safe-area-inset-top,0px);left:50%;tra
  html{scroll-snap-type:none}
  .sec{scroll-snap-align:none;scroll-snap-stop:normal}
  #content>.sec{min-height:0;padding-block:32px}
+ .rv{opacity:1;translate:none;transition:box-shadow .5s}
  #content>.sec:last-child{padding-bottom:calc(108px + env(safe-area-inset-bottom,0px))}
 }
 @media(prefers-reduced-motion:reduce){
@@ -575,13 +576,21 @@ for(const [i,p] of palettes.entries()){
 populate(snapshot);
 
 const phoneLayout=matchMedia('(max-width:700px)');
-/* scroll reveal: each section's content settles in once, when its screen arrives */
+/* Skip reveal work on phones. Keep already revealed sections visible across resizes. */
 (()=>{
  const secs=all('.sec');
- secs.forEach(s=>s.querySelectorAll('.rv').forEach((n,i)=>n.style.setProperty('--i',Math.min(i,8))));
- if(!('IntersectionObserver' in window)){secs.forEach(s=>s.classList.add('in'));return}
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
- secs.forEach(s=>io.observe(s));
+ let io;
+ function syncReveals(){
+  if(phoneLayout.matches){io?.disconnect();return}
+  if(!('IntersectionObserver' in window)){secs.forEach(s=>s.classList.add('in'));return}
+  if(!io){
+   secs.forEach(s=>s.querySelectorAll('.rv').forEach((n,i)=>n.style.setProperty('--i',Math.min(i,8))));
+   io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});
+  }
+  secs.forEach(s=>{if(!s.classList.contains('in'))io.observe(s)});
+ }
+ phoneLayout.addEventListener('change',syncReveals);
+ syncReveals();
  /* wallpaper drifts a little as you travel down the page */
  const root=document.documentElement,wall=$('#wall');let pr=0;
  phoneLayout.addEventListener('change',()=>{
