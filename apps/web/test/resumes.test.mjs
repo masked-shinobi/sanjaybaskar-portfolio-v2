@@ -30,3 +30,23 @@ test('viewer blocks untrusted photo URLs and escapes serialized CMS content',asy
  assert.match(resumePolicy(html),/frame-ancestors 'self'/)
  assert.doesNotMatch(resumePolicy(html),/script-src[^;]*unsafe-inline/)
 })
+
+test('interactive viewer retains original controls and escapes injected document state',async()=>{
+ const {Script}=await import('node:vm')
+ const template=await readFile(new URL('../lib/resume-template.html',import.meta.url),'utf8')
+ const html=renderResume(template,{...row,id:row._id,layout:'{"head":[1,2]}',content:{name:'</script><img onerror=bad>'}})
+ const src=html.match(/<script id="app">([\s\S]*?)<\/script>/)[1]
+ new Script(src)
+ for(const control of ['Edit','Photo','Hover zoom','Move','Gravity','Reset layout','Generate link','Export PDF','Custom colour','Save draft'])assert.ok(src.includes(control),control)
+ assert.match(src,/renderingMode:'invisible'/)
+ assert.match(src,/P.link\(/)
+ assert.doesNotMatch(html,/<img onerror=bad>/)
+ assert.doesNotMatch(src,/portfolio\.design|portfolio\.preferences|window\.claude/)
+ assert.match(resumePolicy(html),/matter\.min\.js/)
+})
+test('layout survives CMS read without exposing editor privileges',async()=>{
+ const data=await getResume(row._id,mock({...row,layout:'{"h2":[12,35]}',editor:true,host:'https://invalid.test'}))
+ assert.equal(data.layout,'{"h2":[12,35]}')
+ assert.equal(data.editor,undefined)
+ assert.equal(data.host,undefined)
+})

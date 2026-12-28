@@ -84,7 +84,7 @@ function render(){gravityOff();R.classList.toggle('nophoto',!!S.nophoto);R.class
 `<header><div class="hd">${E('name','','h1','')}${E('pos','','div','pos')}${E('adr','','div','adr')}<div class="con">${C('tel','','tel:')}<i>|</i>${C('mail','','mailto:')}<i>|</i>${C('web','','https://')}<i>|</i>${C('git','','https://github.com/')}<i>|</i>${C('in','','https://linkedin.com/in/')}</div></div><img id="ph" alt="Sanjay Baskar"></header>${H('h1','')}${E('profile','','p','ind')}${H('h2','')}<div class="two">${E('pr1','','ul','')}${E('pr2','','ul','')}</div>${H('h3','')}<div class="two"><div><div class="job"><div class="row">${E('at','','div','')}${E('aw','','div','')}</div><div class="row sub">${E('ao','','div','')}${E('ad','','div','')}</div>${E('al','','ul','')}</div><div class="job"><div class="row">${E('bt','','div','')}${E('bw','','div','')}</div><div class="row sub">${E('bo','','div','')}${E('bd','','div','')}</div>${E('bl','','ul','')}</div></div><div><div class="job"><div class="row">${E('ct','','div','')}${E('cw','','div','')}</div><div class="row sub">${E('co','','div','')}${E('cd','','div','')}</div>${E('cl','','ul','')}</div><div class="job"><div class="row">${E('dt','','div','')}${E('dw','','div','')}</div><div class="row sub">${E('do','','div','')}${E('dd','','div','')}</div>${E('dl','','ul','')}</div></div></div>${H('h4','')}<div class="two">${E('sk1','','ul','')}${E('sk2','','ul','')}</div>${H('h5','')}<div class="two"><div>${E('r1h','','div','h')}${E('r1','','div','')}</div><div>${E('r2h','','div','h')}${E('r2','','div','')}${E('r3h','','div','h')}${E('r3','','div','')}</div></div>${H('h6','')}${E('cert','','ul','')}<footer>${E('f1','','div','')}${E('f2','','div','')}${E('f3','','div','')}</footer>`;
 if(!edit)R.querySelectorAll('.job').forEach(j=>{if(!j.textContent.trim())j.hidden=true});
 const ph=document.getElementById('ph');if(S.photo){ph.crossOrigin='anonymous';ph.src=S.photo}else if(!edit)ph.hidden=true;ph.onclick=()=>edit&&pick();
-if(edit)R.querySelectorAll('[data-k]').forEach(e=>e.contentEditable=true);
+if(edit)R.querySelectorAll('[data-k]').forEach(e=>{e.contentEditable=true;if(!e.textContent&&e.tagName==='UL')e.innerHTML='<li><br></li>'});
 R.querySelector('header').dataset.m='head';R.querySelector('header').classList.add('mv');
 R.querySelectorAll(':scope>h2').forEach(h=>{const w=document.createElement('div');w.className='mv';w.dataset.m=h.firstChild.dataset.k;h.before(w);w.append(h);while(w.nextSibling&&!['H2','FOOTER'].includes(w.nextSibling.tagName))w.append(w.nextSibling)});
 R.querySelectorAll('.job').forEach(j=>{j.classList.add('mv');j.dataset.m=j.querySelector('[data-k]').dataset.k});place()}
@@ -103,6 +103,7 @@ function plain(html){
  return walk(doc.body).replace(/\n+$/,'');
 }
 function save(){
+ if(edit)R.querySelectorAll('[data-k]').forEach(el=>{S.f[el.dataset.k]=clean(el.innerHTML)});
  const content=Object.fromEntries(Object.entries(S.f).filter(([k])=>k!=='pos'&&k!=='_type').map(([k,v])=>[k,plain(v)]));
  const changes={content,headline:plain(S.f.pos),accent:S.accent,showPhoto:!S.nophoto,layout:JSON.stringify(S.pos)};
  if(S.photo.startsWith('data:image/jpeg;base64,'))changes.photo=S.photo;
