@@ -40,3 +40,21 @@ test('phone schedules distant maps, builds approaching glass immediately and ret
  records.get(el).entry={id:'rf0'};prepare(el);assert.equal(built.length,1)
  phoneLayout.matches=false;records.get(el).entry=null;box.top=1300;prepare(el);assert.equal(built.length,2)
 })
+
+test('phone sections are visible immediately and reveal observation follows resizing',()=>{
+ assert.match(source,/@media\(max-width:700px\)\{\s*html\{scroll-snap-type:none\}[^@]*?\.rv\{opacity:1;translate:none;transition:box-shadow .5s\}/)
+ const phoneLayout={matches:true}
+ let observed=false,created=0,staggered=false
+ class IntersectionObserver{
+  constructor(){created++}
+  observe(){observed=true}
+  disconnect(){observed=false}
+ }
+ const section={classList:{contains:()=>false},querySelectorAll:()=>[{style:{setProperty(){staggered=true}}}]}
+ const code=script.match(/let io;\s*function syncReveals\(\)[\s\S]*?\n \}/)[0]
+ const sync=runInNewContext(code+'\nsyncReveals',{secs:[section],phoneLayout,window:{IntersectionObserver},IntersectionObserver})
+ sync();assert.equal(created,0);assert.equal(staggered,false)
+ phoneLayout.matches=false;sync();assert.ok(observed);assert.ok(staggered)
+ phoneLayout.matches=true;sync();assert.equal(observed,false)
+ phoneLayout.matches=false;sync();assert.ok(observed);assert.equal(created,1)
+})
