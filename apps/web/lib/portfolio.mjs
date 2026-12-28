@@ -109,7 +109,8 @@ export function securityPolicy(html) {
     "form-action 'none'", "script-src " + hashes.join(' '), "script-src-attr 'none'",
     // CSS custom properties and SVG filter styles are needed by the glass engine.
     "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: https://cdn.sanity.io",
-    "connect-src 'self'", "frame-src 'none'", "worker-src 'none'"
+    "connect-src 'self'", "frame-src 'self'", "worker-src 'none'"
   ].join('; ')
 }
+
 

@@ -552,6 +552,38 @@ body[data-design="windows"] :is(.admin-close,.admin-lock,.admin-pad button,#admi
  }
 }
 </style>
+<style>
+/* ============ résumé library + viewer ============ */
+#rs{display:none;width:var(--w);margin:0 auto;padding:calc(92px + env(safe-area-inset-top,0px)) 0 56px;min-height:100svh}
+body.rs-on{overflow-x:hidden}body.rs-on main,body.rs-on #dock{display:none!important}body.rs-on #rs{display:block}
+html:has(body.rs-on){scroll-snap-type:none}
+#rs h2{font:700 clamp(40px,6vw,72px)/1 var(--display);letter-spacing:-.045em}
+.rs-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 32px;flex-wrap:wrap;margin-bottom:36px}
+.rs-head p{margin-top:12px;max-width:46ch;font-size:18px}
+.rs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:24px}
+.rs-item{border-radius:28px;padding:12px;display:flex;flex-direction:column;gap:12px}
+.rs-open{display:block;text-decoration:none;border-radius:18px}
+.rs-shelf{height:250px;overflow:hidden;border-radius:18px;background:#ffffff26;padding:22px 24px 0}
+.rs-paper{height:270px;background:#fff;color:#222;text-shadow:none;border-radius:4px 4px 0 0;padding:18px 16px;box-shadow:0 10px 28px #0004;transition:transform .35s var(--ease);text-align:center;font:8px/1.4 var(--display)}
+.rs-open:hover .rs-paper,.rs-open:focus-visible .rs-paper{transform:translateY(-8px) rotate(-1.2deg)}
+.rs-paper b{display:block;font-size:17px;letter-spacing:-.03em}.rs-paper span{display:block;color:var(--paper);min-height:23px}
+.rs-paper i{display:block;height:4px;margin-top:6px;background:#dadada;border-radius:2px}.rs-paper i:nth-of-type(3n+1){width:38%;height:6px;margin-top:14px;background:var(--paper)}.rs-paper i:nth-of-type(3n){width:82%}
+.rs-item h3{font:700 22px/1.2 var(--display);letter-spacing:-.025em;padding:0 8px;overflow-wrap:anywhere}
+.rs-item small{display:block;padding:4px 8px 0;font-size:14px;opacity:.88}
+body.rs-on #rs.view{display:flex;flex-direction:column;width:min(1600px,96vw);height:100svh;min-height:520px;padding:calc(72px + env(safe-area-inset-top,0px)) 0 12px}
+.rs-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.rs-bar h2{font-size:clamp(24px,3vw,34px)!important;margin-right:8px}
+.rs-tabs{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:4px;flex:1}
+.rs-tabs a{white-space:nowrap;text-decoration:none;font-size:14px;padding:8px 16px}
+.rs-frame{display:block;width:100%;flex:1;min-height:0;border:0;border-radius:18px;background:#fff;box-shadow:0 20px 60px #0004}
+body[data-design="google"] .rs-shelf,body[data-design="windows"] .rs-shelf{background:var(--tonal)}
+body[data-design="google"] .rs-item{background:var(--card);border-color:transparent;box-shadow:none}
+@media(prefers-reduced-motion:reduce){.rs-paper{transition:none}}
+body[data-design="windows"] :is(.rs-shelf,.rs-open,.rs-frame){border-radius:8px}
+body:is([data-design="google"],[data-design="windows"]) #rs{color:var(--ink);text-shadow:none}
+.rs-message{padding:20px 0}.rs-retry{margin-top:12px}.rs-item .btn{align-self:flex-start;margin:0 8px 8px}
+@media(max-width:600px){#rs{padding-top:76px}.rs-grid{grid-template-columns:1fr}.rs-head{margin-bottom:20px}.rs-bar{gap:8px}.rs-tabs{flex-basis:100%}}
+</style>
 </head>
 <body>
 <svg id="wall" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -574,7 +606,7 @@ body[data-design="windows"] :is(.admin-close,.admin-lock,.admin-pad button,#admi
 <main>
 <section class="sec" id="top"><div class="wrap center">
  <div class="hero glass rv"><span class="status" id="availability"></span><h1 id="name"></h1><p class="hl" id="headline"></p><p class="meta" id="meta"></p>
-  <div class="cta"><a class="btn solid" id="explore" href="#projects">See my work</a><a class="btn glass" id="reach" href="#contact">Get in touch</a></div></div>
+  <div class="cta"><a class="btn solid" id="explore" href="#projects">See my work</a><a class="btn glass" href="#resumes">Résumés</a><a class="btn glass" id="reach" href="#contact">Get in touch</a></div></div>
  <div class="options rv"><div class="themes" role="group" aria-label="Wallpaper palette"></div><div class="switchrow glass"><span id="effect">Clear glass</span><button class="switch" role="switch" aria-labelledby="effect" aria-checked="true"><span class="knob"></span></button></div></div>
 </div></section>
 <div id="content"></div>
@@ -796,7 +828,7 @@ function populate(rows){
   const card=tile('contact');
   const mail=link(settings.email,settings.email?'mailto:'+settings.email:'','mail');
   if(mail)card.append(mail);
-  const l=[link('GitHub',settings.github),link('LinkedIn',settings.linkedin),link('Résumé',profile.resumeUrl||(by('profile')[0]||{}).resumeUrl)].filter(Boolean);
+  const l=[link('GitHub',settings.github),link('LinkedIn',settings.linkedin),Object.assign(el('a','btn glass','Résumés'),{href:'#resumes'})].filter(Boolean);
   if(l.length){const r=el('div','links');l.forEach(x=>r.append(x));card.append(r)}
   const svc=on('services')?by('service'):[];
   const offer=svc.filter(s=>s.kind!=='researchInterest'),explore=svc.filter(s=>s.kind==='researchInterest');
@@ -1434,6 +1466,57 @@ addEventListener('pointermove',e=>{
  const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px');
 },{passive:true});
 </script>
+<div id="rs" aria-live="polite"></div>
+<script>
+(()=>{
+const root=document.getElementById('rs');
+let epoch=0;
+const make=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
+const anchor=(text,href,cls='btn glass')=>Object.assign(make('a',cls,text),{href});
+function message(text,retry=false){
+ const section=make('div','rs-message');section.append(make('h2','','Résumés'),make('p','',text),anchor('Back to portfolio','#top'));
+ if(retry){const b=make('button','btn glass rs-retry','Try again');b.type='button';b.addEventListener('click',route);section.append(b)}
+ root.replaceChildren(section);
+}
+function library(rows){
+ const top=make('div','rs-head'),t=make('div');t.append(make('h2','','Résumés'),make('p','','Choose a résumé to view or save as PDF.'));
+ top.append(t,anchor('Back to portfolio','#top'));const grid=make('div','rs-grid');
+ for(const r of rows){
+  const href='#resume/'+encodeURIComponent(r.id),card=make('article','rs-item glass'),open=anchor('',href,'rs-open'),shelf=make('div','rs-shelf'),paper=make('div','rs-paper');
+  open.setAttribute('aria-label','Open '+r.title+' résumé');paper.style.setProperty('--paper',r.accent);
+  paper.append(make('b','','Sanjay Baskar'),make('span','',r.headline));for(let i=0;i<12;i++)paper.append(make('i'));
+  shelf.append(paper);open.append(shelf);const name=make('div');name.append(make('h3','',r.title),make('small','',r.headline));card.append(open,name,anchor('View résumé',href));grid.append(card);
+ }
+ if(!rows.length)grid.append(make('p','','No résumés are published yet.'));
+ root.replaceChildren(top,grid);
+}
+function viewer(r,rows){
+ const bar=make('div','rs-bar'),tabs=make('nav','rs-tabs');tabs.setAttribute('aria-label','Available résumés');
+ for(const x of rows){const a=anchor(x.title,'#resume/'+encodeURIComponent(x.id),'pill glass');a.setAttribute('aria-current',x.id===r.id?'page':'false');a.setAttribute('aria-pressed',String(x.id===r.id));tabs.append(a)}
+ bar.append(anchor('All résumés','#resumes'),make('h2','',r.title),tabs);
+ const frame=make('iframe','rs-frame');frame.src='/resume?id='+encodeURIComponent(r.id);frame.title=r.title+' résumé';
+ root.classList.add('view');root.replaceChildren(bar,frame);
+}
+async function route(){
+ const ticket=++epoch,match=/^#resume\/([A-Za-z0-9_-]{1,128})$/.exec(location.hash),on=Boolean(match)||location.hash==='#resumes',was=document.body.classList.contains('rs-on');
+ document.body.classList.toggle('rs-on',on);root.classList.remove('view');
+ if(!on){root.replaceChildren();if(was){dispatchEvent(new Event('resize'));requestAnimationFrame(()=>document.getElementById(location.hash.slice(1)||'top')?.scrollIntoView())}return}
+ message('Loading published résumés…');scrollTo({top:0,behavior:'instant'});
+ try{
+  const response=await fetch('/api/resumes',{cache:'no-store'});
+  if(!response.ok)throw Error('Unavailable');
+  const rows=await response.json();
+  if(!Array.isArray(rows))throw Error('Invalid list');
+  if(ticket!==epoch)return;
+  const r=match&&rows.find(x=>x.id===match[1]);
+  if(match&&!r){message('This résumé is no longer available.');root.firstChild.append(anchor('All résumés','#resumes'));return}
+  r?viewer(r,rows):library(rows);
+ }catch{if(ticket===epoch)message('Could not load résumés. Please try again.',true)}
+}
+addEventListener('hashchange',route);addEventListener('pageshow',e=>{if(e.persisted)route()});route();
+})();
+</script>
 </body>
 </html>
+
 
