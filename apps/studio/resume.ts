@@ -31,6 +31,7 @@ export const resume = defineType({
     defineField({name:'accent',title:'Paper accent (hex colour)',type:'string',validation:r=>r.regex(/^#[0-9a-fA-F]{6}$/)}),
     defineField({name:'showPhoto',title:'Show photograph',type:'boolean',initialValue:true}),
     defineField({name:'photo',title:'Photograph',type:'image',hidden:({document})=>document?.showPhoto===false}),
+    defineField({name:'layout',title:'Section positions',type:'text',hidden:true}),
     defineField({name:'content',title:'Résumé content',type:'resumeContent',validation:r=>r.required()})
   ],
   preview:{select:{title:'title',subtitle:'headline',media:'photo'}}
