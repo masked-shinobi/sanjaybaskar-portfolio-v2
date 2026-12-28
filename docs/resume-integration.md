@@ -21,6 +21,13 @@ The apply command requires SANITY_WRITE_TOKEN locally. Never put it in client co
 - GET /api/resumes reads just published visible cards from Sanity with no caching. GET /resume reads one document by parameterized ID and renders its paper template.
 - No browser writes, no `?manage` permission bypass, no public write endpoint. The existing Studio authorization and admin shortcut are unchanged.
 - The viewer uses safe text nodes and a narrow styling syntax, restricts image URLs to the existing project's Sanity CDN, and has its own hash CSP. The portfolio permits same-origin frames; only the résumé route accepts same-origin embedding.
-- Printing opens the browser's Save as PDF dialog (select A4, background graphics if needed); selectable text replaces the raster screenshot export. Long résumé content may print across pages.
+- Export PDF uses the supplied html2canvas and jsPDF workflow with a selectable text layer and clickable links. Print is a fallback. The viewer loads the original pinned CDN scripts and fonts.
 - The new documentation and tests do not require credentials; API tests mock Sanity. Run `cd apps/web && npm test` and verify the production preview on desktop and mobile after deployment.
 
+
+
+## Visual editing and links
+
+Edit opens the authenticated Résumé editor tool in Studio. Choose a document if the login flow clears the selection. Click text or a photo to edit. Preview enables drag and gravity. Save draft, then Review, rename or publish to use Studio publication controls. Existing draft revisions are checked before saving. Discard reloads the current Studio version. New résumé opens Studio creation. Duplicate and delete are available in the document menu.
+
+Generate link points to the published document on sanjaybaskar.me. The URL stays the same through published revisions. Drafts and temporary viewer adjustments are excluded. The public viewer is read-only and the Studio editor uses the same template in an isolated iframe. Only the authenticated Studio client writes content. The portfolio theme remains selected when leaving the résumé library.

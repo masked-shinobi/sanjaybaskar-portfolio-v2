@@ -555,7 +555,19 @@ body[data-design="windows"] :is(.admin-close,.admin-lock,.admin-pad button,#admi
 <style>
 /* ============ résumé library + viewer ============ */
 #rs{display:none;width:var(--w);margin:0 auto;padding:calc(92px + env(safe-area-inset-top,0px)) 0 56px;min-height:100svh}
-body.rs-on{overflow-x:hidden}body.rs-on main,body.rs-on #dock{display:none!important}body.rs-on #rs{display:block}
+body.rs-on{overflow-x:hidden}
+body.rs-on :is(#design-btn,#design-menu,header,#wall,.wall-refraction){display:none!important}
+body.rs-on #rs{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--display:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:white!important;text-shadow:none!important;position:relative;isolation:isolate}
+body.rs-on #rs:before{content:'';position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse at 0 0,#ff729f,transparent 67%),radial-gradient(ellipse at 100% 0,#ff9345,transparent 60%),linear-gradient(135deg,#863ddc,#33227e)}
+body.rs-on #rs :is(.rs-item,.btn,.pill){background:linear-gradient(145deg,#ffffff30,#ffffff0e),#24104433!important;border:1px solid #ffffff66!important;box-shadow:0 6px 24px #27103322!important;color:white!important;text-shadow:none!important}
+body.rs-on #rs .rs-item{border-radius:28px!important}
+body.rs-on #rs :is(.btn,.pill){border-radius:99px!important;padding:9px 15px;min-height:38px;font-size:14px;margin:0;cursor:pointer}
+body.rs-on #rs .rs-grid>.btn{min-height:200px;align-self:stretch;border:2px dashed #ffffff80!important;border-radius:28px!important;font-size:20px}
+body.rs-on #rs .rs-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+body.rs-on #rs .rs-shelf{background:#ffffff26!important}
+body.rs-on #rs :is(.rs-shelf,.rs-frame,.rs-open){border-radius:18px!important}
+body.rs-on #rs .rs-tabs [aria-current=page]{background:#fff!important;color:#452090!important}
+body.rs-on main,body.rs-on #dock{display:none!important}body.rs-on #rs{display:block}
 html:has(body.rs-on){scroll-snap-type:none}
 #rs h2{font:700 clamp(40px,6vw,72px)/1 var(--display);letter-spacing:-.045em}
 .rs-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px 32px;flex-wrap:wrap;margin-bottom:36px}
@@ -580,7 +592,7 @@ body[data-design="google"] .rs-shelf,body[data-design="windows"] .rs-shelf{backg
 body[data-design="google"] .rs-item{background:var(--card);border-color:transparent;box-shadow:none}
 @media(prefers-reduced-motion:reduce){.rs-paper{transition:none}}
 body[data-design="windows"] :is(.rs-shelf,.rs-open,.rs-frame){border-radius:8px}
-body:is([data-design="google"],[data-design="windows"]) #rs{color:var(--ink);text-shadow:none}
+
 .rs-message{padding:20px 0}.rs-retry{margin-top:12px}.rs-item .btn{align-self:flex-start;margin:0 8px 8px}
 @media(max-width:600px){#rs{padding-top:76px}.rs-grid{grid-template-columns:1fr}.rs-head{margin-bottom:20px}.rs-bar{gap:8px}.rs-tabs{flex-basis:100%}}
 </style>
@@ -1470,6 +1482,16 @@ addEventListener('pointermove',e=>{
 <script>
 (()=>{
 const root=document.getElementById('rs');
+const studio='https://sanjaybaskar-portfolio-studio.vercel.app/resume-editor';
+function manage(label,id=''){
+ const a=anchor(label,id?studio+'?id='+encodeURIComponent(id):'https://sanjaybaskar-portfolio-studio.vercel.app/intent/create/type=resume');a.target='_blank';a.rel='noopener';return a
+}
+function share(id){
+ const b=make('button','btn glass','Generate link');b.type='button';
+ b.onclick=async()=>{const link='https://sanjaybaskar.me/resume?id='+encodeURIComponent(id);
+ try{await navigator.clipboard.writeText(link);b.textContent='Link copied';setTimeout(()=>b.textContent='Generate link',2000)}catch{prompt('Copy published view link',link)}};
+ return b
+}
 let epoch=0;
 const make=(tag,cls='',text='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;return n};
 const anchor=(text,href,cls='btn glass')=>Object.assign(make('a',cls,text),{href});
@@ -1485,10 +1507,10 @@ function library(rows){
   const href='#resume/'+encodeURIComponent(r.id),card=make('article','rs-item glass'),open=anchor('',href,'rs-open'),shelf=make('div','rs-shelf'),paper=make('div','rs-paper');
   open.setAttribute('aria-label','Open '+r.title+' résumé');paper.style.setProperty('--paper',r.accent);
   paper.append(make('b','','Sanjay Baskar'),make('span','',r.headline));for(let i=0;i<12;i++)paper.append(make('i'));
-  shelf.append(paper);open.append(shelf);const name=make('div');name.append(make('h3','',r.title),make('small','',r.headline));card.append(open,name,anchor('View résumé',href));grid.append(card);
+  shelf.append(paper);open.append(shelf);const name=make('div');name.append(make('h3','',r.title),make('small','',r.headline));const acts=make('div','rs-acts');acts.append(manage('Edit',r.id),share(r.id));card.append(open,name,acts);grid.append(card);
  }
  if(!rows.length)grid.append(make('p','','No résumés are published yet.'));
- root.replaceChildren(top,grid);
+ grid.append(manage('+ New résumé'));root.replaceChildren(top,grid);
 }
 function viewer(r,rows){
  const bar=make('div','rs-bar'),tabs=make('nav','rs-tabs');tabs.setAttribute('aria-label','Available résumés');

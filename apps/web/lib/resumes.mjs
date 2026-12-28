@@ -5,7 +5,7 @@ import {scriptJson} from './portfolio.mjs'
 
 const endpoint = 'https://m85wpxjx.api.sanity.io/v2025-02-19/data/query/production'
 const listQuery = '*[_type == "resume" && visible == true] | order(order asc, title asc, _id asc){_id,title,headline,accent}'
-const detailQuery = '*[_type == "resume" && visible == true && _id == $id][0]{_id,title,headline,accent,showPhoto,content,"photoUrl":photo.asset->url}'
+const detailQuery = '*[_type == "resume" && visible == true && _id == $id][0]{_id,title,headline,accent,showPhoto,layout,content,"photoUrl":photo.asset->url}'
 export const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id)
 export const accent = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : '#dc3522'
 const text = (value,max) => typeof value === 'string' ? value.slice(0,max) : ''
@@ -36,7 +36,7 @@ export async function getResume(id,options){
   if(!meta||meta.id!==id)return null
   const content=Object.fromEntries(Object.entries(row.content||{}).filter(([key,value])=>/^[a-z][a-z0-9]{0,7}$/.test(key)&&typeof value==='string').map(([key,value])=>[key,text(value,5000)]))
   const photoUrl=typeof row.photoUrl==='string'&&/^https:\/\/cdn\.sanity\.io\/images\/m85wpxjx\/production\/[a-zA-Z0-9.-]+$/.test(row.photoUrl)?row.photoUrl:''
-  return {...meta,content,photoUrl,showPhoto:row.showPhoto===true}
+  return {...meta,content,layout:text(row.layout,1500),photoUrl,showPhoto:row.showPhoto===true}
 }
 export const listResponse = async options => {
   try{return Response.json(await listResumes(options),{headers:{'Cache-Control':'no-store'}})}
@@ -47,7 +47,7 @@ export function renderResume(template,data){
 }
 export function resumePolicy(html){
   const hashes=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
-  return ["default-src 'none'","base-uri 'none'","object-src 'none'","frame-ancestors 'self'","form-action 'none'","script-src "+hashes.join(' '),"script-src-attr 'none'","style-src 'unsafe-inline' https://fonts.googleapis.com","font-src 'self' https://fonts.gstatic.com","img-src https://cdn.sanity.io","connect-src 'none'","frame-src 'none'"].join('; ')
+  return ["default-src 'none'","base-uri 'none'","object-src 'none'","frame-ancestors 'self'","form-action 'none'","script-src https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js "+hashes.join(' '),"script-src-attr 'none'","style-src 'unsafe-inline' https://fonts.googleapis.com","font-src 'self' https://fonts.gstatic.com","img-src data: blob: https://cdn.sanity.io","connect-src 'none'","frame-src 'self' blob:"].join('; ')
 }
 export async function resumeResponse(request,options){
   const headers={'Cache-Control':'no-store','X-Frame-Options':'SAMEORIGIN','X-Robots-Tag':'noindex, nofollow'}
