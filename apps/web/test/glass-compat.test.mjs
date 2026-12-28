@@ -29,7 +29,7 @@ test('fallback is global, prefixed, gated by Clear glass and independent of scro
   assert.match(html,/document\.body\.dataset\.glassEngine='compatible';installWallpaperRefraction\(\);return;\s*\}\s*document\.body\.dataset\.glassEngine='svg';/)
   assert.match(html,/body\.clear\[data-glass-engine="svg"\] \[data-glass-surface\]\{backdrop-filter:var\(--glass-optic,none\)/)
   assert.match(html,/document\.body\.classList\.toggle\('clear',glassActive\(\)\)/)
-  assert.match(html,/const glassActive=\(\)=>enabled&&design!=='google'/)
+  assert.match(html,/const glassActive=\(\)=>enabled&&design==='liquid'/)
 })
 
 const geometrySource=html.match(/function wallLensGeometry\([\s\S]*?(?=function installWallpaperRefraction)/)?.[0]

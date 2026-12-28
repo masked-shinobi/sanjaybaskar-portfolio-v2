@@ -41,7 +41,7 @@ The HTML preview at `public/portfolio.html` also opens directly from disk, with 
 - `npm run build` and `npm audit --omit=dev --workspaces=false`.
 - Run the production server, visit `/`, `/robots.txt`, `/sitemap.xml`, `/favicon.ico`, and check that `/portfolio.html` redirects. Check the browser console for CSP errors, and verify the font loads from the same origin.
 - In Studio, optionally set a temporary Homepage SEO title and publish, refresh the frontend, check page source, then restore the original value. Do not alter any content solely for testing without owner approval.
-- Recheck wallpaper, refraction, dock, project filters, both design themes and saved preferences. Run Lighthouse on the deployed production URL; local measurements do not certify deployed performance or real-device graphics quality.
+- Recheck wallpaper, refraction, dock, project filters, all three design themes and saved preferences. Run Lighthouse on the deployed production URL; local measurements do not certify deployed performance or real-device graphics quality.
 
 ### Optional optical refraction regression test
 
@@ -68,6 +68,6 @@ The browser test uses both real scroll samples and synthetic slow animation fram
 
 ## Homepage design integration
 
-The updated template retains the published-only Sanity endpoint, fallback snapshot, server-rendered SEO and existing admin-access route. Liquid Glass and Google-inspired Material modes, dark mode and the custom palette are browser-local preferences; they do not write to Sanity. Both themes use native scrolling, and optical map preparation pauses in Material mode.
+The updated template retains the published-only Sanity endpoint, fallback snapshot, server-rendered SEO and existing admin-access route. Liquid Glass, Google-inspired Material and Windows-inspired Fluent modes, dark mode and the custom palette are browser-local preferences; they do not write to Sanity. All three themes use native scrolling; optical map preparation pauses outside Liquid Glass. The hidden ten-click PIN dialog inherits the chosen theme, light/dark setting and accent; it still uses the same server-side PIN verification and fixed Studio redirect.
 
-Run `npm test` for unit regressions. With Python Playwright and Chromium installed, run `CHROMIUM_PATH=/path/to/chromium python test/homepage.browser.py` from this directory for the local CMS-rendered theme and CSP smoke check. The fixture uses snapshot content and no live credentials.
+Run `npm test` for unit regressions. With Python Playwright and Chromium installed, run `CHROMIUM_PATH=/path/to/chromium python test/homepage.browser.py` from this directory for the local CMS-rendered theme, PIN dialog and CSP smoke check. The fixture uses snapshot content and no live credentials.
