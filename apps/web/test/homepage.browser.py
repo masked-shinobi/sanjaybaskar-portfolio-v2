@@ -1,5 +1,6 @@
 """Local browser check for the CMS-rendered themes; no live CMS credentials."""
 import os
+import re
 import runpy
 import subprocess
 from pathlib import Path
@@ -31,7 +32,7 @@ def run():
                     expect(page.locator('#wall')).not_to_be_visible()
                     expect(page.locator('.switchrow')).not_to_be_visible()
                     page.get_by_role('switch',name='Dark mode').click()
-                    expect(page.locator('body')).to_have_class('dark')
+                    expect(page.locator('body')).to_have_class(re.compile(r'\bdark\b'))
                     page.locator('.gpick input').fill('#2366c8')
                     expect(page.locator('body')).to_have_attribute('data-theme','2')
                     assert page.locator('body').evaluate("el=>el.style.getPropertyValue('--p')").startswith('rgb(')

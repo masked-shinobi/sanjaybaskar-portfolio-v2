@@ -23,7 +23,7 @@ const server=createServer(async(req,res)=>{
     res.writeHead(r.status,Object.fromEntries(r.headers));res.end(await r.text());return
   }
   if(req.url?.startsWith('/fonts/')||req.url?.startsWith('/favicon.')){
-    try{const path=new URL(req.url,'http://local').pathname.slice(1),bytes=await readFile('./public/'+path);res.writeHead(200,{'Content-Type':path.endsWith('.woff2')?'font/woff2':'image/x-icon'});res.end(bytes);return}catch{}
+    try{const path=new URL(req.url,'http://local').pathname.slice(1),bytes=await readFile('./public/'+path);res.writeHead(200,{'Content-Type':path.endsWith('.woff2')?'font/woff2':path.endsWith('.woff')?'font/woff':path.endsWith('.svg')?'image/svg+xml':'image/x-icon'});res.end(bytes);return}catch{}
   }
   res.writeHead(404);res.end();
 });server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port));'''
