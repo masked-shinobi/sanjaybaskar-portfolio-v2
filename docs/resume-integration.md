@@ -31,3 +31,9 @@ The apply command requires SANITY_WRITE_TOKEN locally. Never put it in client co
 Edit opens the authenticated Résumé editor tool in Studio. Choose a document if the login flow clears the selection. Click text or a photo to edit. Preview enables drag and gravity. Save draft, then Review, rename or publish to use Studio publication controls. Existing draft revisions are checked before saving. Discard reloads the current Studio version. New résumé opens Studio creation. Duplicate and delete are available in the document menu.
 
 Generate link points to the published document on sanjaybaskar.me. The URL stays the same through published revisions. Drafts and temporary viewer adjustments are excluded. The public viewer is read-only and the Studio editor uses the same template in an isolated iframe. Only the authenticated Studio client writes content. The portfolio theme remains selected when leaving the résumé library.
+
+## Standalone résumé and inline editing
+
+The library now opens `/resume?id=<id>` directly, matching the supplied résumé HTML. Previous hash links redirect to the standalone page. The card's Edit button adds `&edit=1`, while the viewer's Edit button changes its own paper into an editable canvas. Preview, Discard, Save, All résumés, Generate link, and PDF export stay on the page. Customisations are temporary until a successful save.
+
+For saving, enter a Sanity API token with Editor permission for the portfolio project when prompted. Create one in the project's API token settings if needed. The token is only held in page memory and sent over HTTPS to the same-origin save endpoint, which forwards it to Sanity. It is never persisted or included in the public link. No new Vercel environment variable is required. Save publishes the selected document directly with an optimistic revision check. A pending Studio draft blocks the save rather than overwriting someone else's work. Existing Studio editing remains supported.
