@@ -28,7 +28,7 @@ try {
         new MutationObserver(() => glassTransitions.push(document.body.dataset.graphics))
           .observe(document.body, {attributes: true, attributeFilter: ['data-graphics']})
       })
-      window.glassSurfaceSelector = '.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens'
+      window.glassSurfaceSelector = '#design-btn,#design-menu,.hero,.tile,.glass,.switchrow,#dock,#lens,.switch .knob'
       window.glassAudit = (enabled, visibleOnly = false) => {
         const surfaces = [...document.querySelectorAll(glassSurfaceSelector)].filter(e => {
           if(e.offsetWidth<8||e.offsetHeight<8)return false
@@ -60,11 +60,11 @@ try {
       assert.ok(result.total>=20,'exercise every class of glass components')
       assert.deepEqual(result.missing,[])
       assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('clear')),enabled)
-      assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),String(enabled))
+      assert.equal(await page.getByRole('switch',{name:'Clear glass'}).getAttribute('aria-checked'),String(enabled))
       assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('portfolio.preferences.v1')).enabled),enabled)
       return result.total
     }
-    const toggle=page.getByRole('switch')
+    const toggle=page.getByRole('switch',{name:'Clear glass'})
     const knobSettle=enabled=>page.waitForFunction(on=>{
       const s=document.querySelector('.switch'),k=s.querySelector('.knob')
       const a=s.getBoundingClientRect(),b=k.getBoundingClientRect()

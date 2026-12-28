@@ -39,7 +39,7 @@ test('CMS strings are escaped in markup and both JSON script contexts', () => {
   document(rows,'profile').name = hostile
   const html = renderPortfolio(template, rows)
   assert.ok(!html.includes(hostile))
-  assert.equal([...html.matchAll(/<script\b/g)].length, 2)
+  assert.equal([...html.matchAll(/<script\b/g)].length, [...template.html.matchAll(/<script\b/g)].length + 1)
   assert.equal(schema(html).mainEntity.name, hostile)
   assert.equal(document(snapshot(html),'profile').name, hostile)
   assert.match(html, /&lt;\/script&gt;/)
@@ -114,4 +114,18 @@ test('production and preview config policies apply only in their respective envi
     if (previous === undefined) delete process.env.VERCEL_ENV
     else process.env.VERCEL_ENV = previous
   }
+})
+
+ test('updated theme controls and same-origin font assets keep the published CMS contract intact', async () => {
+  const html=renderPortfolio(template,template.snapshot)
+  assert.match(html,/id="design-btn"/)
+  assert.match(html,/data-set="liquid"/)
+  assert.match(html,/data-set="google"/)
+  assert.match(html,/portfolio\.design/)
+  assert.doesNotMatch(html,/fonts\.googleapis\.com|fonts\.gstatic\.com/)
+  for(const file of ['roboto-400.woff','roboto-700.woff','OFL.txt']){
+    assert.ok((await readFile(new URL('../public/fonts/roboto/'+file,import.meta.url))).length>0)
+  }
+  assert.match(securityPolicy(html),/font-src 'self'/)
+  assert.deepEqual(snapshot(html),template.snapshot)
 })
