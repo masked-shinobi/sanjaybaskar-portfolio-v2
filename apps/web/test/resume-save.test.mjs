@@ -1,20 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createResumeSaveHandler} from '../lib/resume-save.mjs'
+import {createResumeSaveHandler as makeSave} from '../lib/resume-save.mjs'
+import {createResumeAuthHandler,getResumeAdminToken} from '../lib/resume-auth.mjs'
 const origin='https://portfolio.test'
-const token='Bearer test-only-editor-token'
+const config={password:'test-only-strong-password',token:'test-only-editor-token'}
+const token='Bearer '+config.token
+const login=await createResumeAuthHandler({getConfig:()=>config,checkLimit:()=>0})(new Request(origin+'/api/resumes/auth',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({password:config.password})}))
+const cookie=login.headers.get('set-cookie').split(';')[0]
+const createResumeSaveHandler=options=>makeSave({...options,authorize:r=>getResumeAdminToken(r,config)})
 const body={id:'resume-default',revision:'revision1',changes:{headline:'Updated headline',accent:'#112233',showPhoto:true,layout:'{"head":[2,3]}',content:{name:'Sanjay',profile:'Updated profile'}}}
-const request=(b=body,headers={})=>new Request(origin+'/api/resumes/save',{method:'POST',headers:{Origin:origin,Authorization:token,'Content-Type':'application/json',...headers},body:JSON.stringify(b)})
+const request=(b=body,headers={})=>new Request(origin+'/api/resumes/save',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json',...headers},body:JSON.stringify(b)})
 const row={_id:'resume-default',_type:'resume',visible:true,_rev:'revision1'}
 test('rejects absent authorisation, cross-origin requests and invalid fields before network calls',async()=>{
  const handle=createResumeSaveHandler({fetcher:()=>assert.fail('unexpected upstream call')})
- assert.equal((await handle(request(body,{Authorization:''}))).status,401)
+ assert.equal((await handle(request(body,{Cookie:'',Authorization:token}))).status,401)
  assert.equal((await handle(request(body,{Origin:'https://other.test'}))).status,403)
  assert.equal((await handle(request({...body,id:'drafts.resume-default'}))).status,400)
  assert.equal((await handle(request({...body,changes:{...body.changes,content:{privateKey:'bad'}}}))).status,400)
  assert.equal((await handle(request({...body,changes:{...body.changes,layout:'{"head":[1,"bad"]}'}}))).status,400)
 })
-test('published save uses the caller token, narrow fields and revision-guarded patch',async()=>{
+test('published save uses the server token, narrow fields and revision-guarded patch',async()=>{
  let calls=0
  const handle=createResumeSaveHandler({fetcher:async(url,opts)=>{
   calls++
@@ -41,9 +46,9 @@ test('permission failures do not report success or leak upstream data',async()=>
  let calls=0
  const handle=createResumeSaveHandler({fetcher:async()=>++calls===1?Response.json({result:[row]}):Response.json({secret:'do not echo'},{status:403})})
  const r=await handle(request())
- assert.equal(r.status,401);assert.doesNotMatch(await r.text(),/do not echo/)
+ assert.equal(r.status,503);assert.doesNotMatch(await r.text(),/do not echo/)
 })
-test('photo upload references the new asset and does not expose the caller token',async()=>{
+test('photo upload references the new asset and does not expose the server token',async()=>{
  let calls=0
  const handle=createResumeSaveHandler({fetcher:async(url,opts)=>{
   calls++

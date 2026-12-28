@@ -59,7 +59,7 @@ footer>:nth-child(2){text-align:center}footer>:last-child{text-align:right}
 #auth{color:#222;background:white;max-width:min(360px,85vw);padding:24px;border:1px solid #ccc;border-radius:16px;font:14px/1.5 Roboto,sans-serif;box-shadow:0 10px 50px #0003}
 #auth::backdrop{background:#0004}#auth h2{display:block;font:700 20px Roboto,sans-serif;margin:0 0 12px}#auth h2:after{display:none}#auth input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;margin:8px 0 14px}
 #auth button{padding:9px 14px;border:1px solid #ddd;border-radius:6px;background:#fff;color:#222;font:inherit;cursor:pointer}#auth button:last-child{background:#222;color:white}
-#auth .actions{display:flex;justify-content:flex-end;gap:8px}#auth p{margin-bottom:10px;text-align:left}
+#auth .error{color:#a22;min-height:1.5em}html:not(.resume-admin) #pn .admin-only{display:none!important}#auth .actions{display:flex;justify-content:flex-end;gap:8px}#auth p{margin-bottom:10px;text-align:left}
 @media(max-width:600px){#bar{font-size:12px}#bar button{padding:8px}#msg:not(:empty){max-width:90vw}}
 @media print{#auth{display:none!important}}
 </style></head><body><main id="r"></main><div id="bar"></div>
@@ -80,7 +80,8 @@ function format(k,v){
 const S={f:Object.fromEntries(Object.entries({...data.content,pos:data.headline}).map(([k,v])=>[k,format(k,v)])),photo:data.photoUrl||'',accent:data.accent,nophoto:!data.showPhoto,pos:{}};
 try{const layout=JSON.parse(data.layout||'{}');for(const [key,v] of Object.entries(layout))if(/^(head|h[1-6]|[abcd]t)$/.test(key)&&Array.isArray(v)&&v.length===2&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<5000))S.pos[key]=v}catch{}
 document.title='Sanjay Baskar – '+data.title+' Résumé';
-let baseline=structuredClone(S),revision=data.revision,writeToken='',saving=false;
+let baseline=structuredClone(S),revision=data.revision,admin=studio,saving=false,authDialog=null;
+document.documentElement.classList.toggle('resume-admin',admin);
 let photoLabel=()=>{},grav=null,moveOn=false,moved=false,zoomOn=(()=>{try{return localStorage.getItem('hover-zoom')!='0'}catch(e){return true}})(),edit=false,dl=null,note='';
 function clean(h){const d=new DOMParser().parseFromString(h,'text/html').body;const walk=n=>[...n.childNodes].map(c=>{if(c.nodeType==3)return c.data.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');if(c.nodeType!=1)return'';const t=c.tagName.toLowerCase(),x=walk(c);return t=='br'?'<br>':['b','strong','i','em','ul','li','div','p'].includes(t)?`<${t}>${x}</${t}>`:x}).join('');return walk(d)}
 const val=k=>clean(S.f[k]||'');
@@ -112,7 +113,7 @@ function plain(html){
  return walk(doc.body).replace(/\n+$/,'');
 }
 async function save(){
- if(saving)return;
+ if(saving||(!studio&&!admin))return;
  if(edit)R.querySelectorAll('[data-k]').forEach(el=>{S.f[el.dataset.k]=clean(el.innerHTML)});
  const content=Object.fromEntries(Object.entries(S.f).filter(([k])=>k!=='pos'&&k!=='_type').map(([k,v])=>[k,plain(v)]));
  const changes={content,headline:plain(S.f.pos),accent:S.accent,showPhoto:!S.nophoto,layout:JSON.stringify(S.pos)};
@@ -120,33 +121,63 @@ async function save(){
  if(studio){parent.postMessage({type:'resume:save',changes},data.host);say('Saving draft…');return}
  saving=true;
  try{
-  if(!writeToken){writeToken=await authorize();if(!writeToken)return}
   say('Saving to Sanity…');
-  const response=await fetch('/api/resumes/save',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+writeToken},body:JSON.stringify({id:data.id,revision,changes})});
+  const response=await fetch('/api/resumes/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:data.id,revision,changes})});
   const result=await response.json();
-  if(!response.ok){if(response.status===401)writeToken='';say(result.error||'Save failed.');return}
+  if(!response.ok){if(response.status===401){edit=false;moved=true;setAdmin(false);render()}say(result.error||'Save failed.');return}
   revision=result.revision;if(result.photoUrl)S.photo=result.photoUrl;
   baseline=structuredClone(S);edit=false;moved=false;render();say('Published to Sanity');
  }catch{say('Save could not be confirmed. Reload and check before retrying.')}
  finally{saving=false}
 }
+function setAdmin(active){
+ admin=studio||active;
+ document.documentElement.classList.toggle('resume-admin',admin);
+ if(!admin){moveOn=false;moveLabel()}
+ tools()
+}
+function beginEdit(){gravityOff();moveOn=false;moveLabel();edit=true;render();say('Admin mode · Click any text or photo to change it')}
 function authorize(){
- return new Promise(resolve=>{
+ if(authDialog)return authDialog;
+ authDialog=new Promise(resolve=>{
   const dlg=document.createElement('dialog');dlg.id='auth';
-  const title=document.createElement('h2');title.textContent='Authorize résumé save';
-  const desc=document.createElement('p');desc.textContent='Enter your Sanity Editor API token. Save publishes the changes to the existing shared link. The token stays in memory for this page only.';
-  const label=document.createElement('label');label.textContent='Sanity Editor API token';label.htmlFor='resume-token';
-  const input=document.createElement('input');input.type='password';input.id='resume-token';input.autocomplete='off';input.spellcheck=false;
+  const title=document.createElement('h2');title.textContent='Résumé admin';
+  const desc=document.createElement('p');desc.textContent='Enter your admin password to edit and publish this résumé. Your session lasts 8 hours.';
+  const label=document.createElement('label');label.textContent='Admin password';label.htmlFor='resume-password';
+  const input=document.createElement('input');input.type='password';input.id='resume-password';input.autocomplete='current-password';input.spellcheck=false;input.maxLength=256;
+  const status=document.createElement('p');status.className='error';status.setAttribute('role','alert');
   const actions=document.createElement('div');actions.className='actions';
   const cancel=document.createElement('button');cancel.textContent='Cancel';
-  const confirm=document.createElement('button');confirm.textContent='Publish changes';
-  function finish(value){input.value='';dlg.close();dlg.remove();resolve(value)}
-  confirm.onclick=()=>{const value=input.value.trim();if(value)finish(value);else input.focus()};
-  cancel.onclick=()=>finish('');dlg.addEventListener('cancel',e=>{e.preventDefault();finish('')});
+  const confirm=document.createElement('button');confirm.textContent='Log in';
+  function finish(value){input.value='';dlg.close();dlg.remove();authDialog=null;resolve(value)}
+  confirm.onclick=async()=>{
+   if(!input.value){input.focus();return}
+   confirm.disabled=cancel.disabled=input.disabled=true;status.textContent='Signing in…';
+   try{
+    const response=await fetch('/api/resumes/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:input.value})});
+    input.value='';
+    const result=await response.json();
+    if(response.ok&&result.admin===true){setAdmin(true);finish(true);return}
+    status.textContent=result.error||'Login failed.';
+   }catch{status.textContent='Login unavailable. Try again.'}
+   finally{confirm.disabled=cancel.disabled=input.disabled=false;if(input.isConnected)input.focus()}
+  };
+  cancel.onclick=()=>finish(false);dlg.addEventListener('cancel',e=>{e.preventDefault();if(!confirm.disabled)finish(false)});
   input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirm.click()}});
-  actions.append(cancel,confirm);dlg.append(title,desc,label,input,actions);document.body.append(dlg);dlg.showModal();input.focus();
- })
-
+  actions.append(cancel,confirm);dlg.append(title,desc,label,input,status,actions);document.body.append(dlg);dlg.showModal();input.focus();
+ });
+ return authDialog
+}
+async function enterAdmin(){if(admin||await authorize())beginEdit()}
+async function logout(){
+ if(saving)return;
+ if((edit||moved)&&!window.confirm('Discard unsaved changes and leave admin mode?'))return;
+ try{
+  const response=await fetch('/api/resumes/auth',{method:'DELETE'});
+  if(!response.ok)throw Error();
+  gravityOff();Object.assign(S,structuredClone(baseline));edit=false;moved=false;setAdmin(false);render();photoLabel();paint();fit();say('Viewer mode');
+  history.replaceState(null,'','/resume?id='+encodeURIComponent(data.id));
+ }catch{say('Could not log out. Please try again.')}
 }
 function generateLink(){
  const field=document.createElement('input');field.readOnly=true;field.value=published;field.setAttribute('aria-label','Published résumé link');
@@ -161,12 +192,14 @@ R.querySelectorAll('a').forEach(a=>{const r=a.firstElementChild.getBoundingClien
 await dl.save({filename:'Sanjay_Baskar_'+data.title.replace(/[^a-zA-Z0-9]+/g,'_')+'_Resume.pdf',data:P.output('blob')});say('')}catch(e){say('PDF export unavailable. Use Print to save a PDF.');addPrint()}edit=was;render();fit()}
 function say(t){note=t;tools()}
 function tools(){bar.innerHTML='<span id="msg"></span>';bar.firstChild.textContent=note;const add=(t,f,p)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;if(p)b.className='p';bar.append(b)};
-if(!edit)add('Edit',()=>{gravityOff();moveOn=false;moveLabel();edit=true;render();say('Click any text or photo to change it')});
-if(edit)add('Preview',()=>{edit=false;render();say('')});
-if(edit||moved){
+if(!admin)add('Admin login',enterAdmin);
+if(admin&&!edit)add('Edit',beginEdit);
+if(admin&&edit)add('Preview',()=>{edit=false;render();say('')});
+if(admin&&(edit||moved)){
  add('Discard',()=>{if(studio){parent.postMessage({type:'resume:discard'},data.host);return}gravityOff();Object.assign(S,structuredClone(baseline));edit=false;moved=false;render();photoLabel();paint();fit();say('Changes discarded')});
  add(studio?'Save draft':(edit?'Save':'Save changes'),save,1)
 }
+if(!studio&&admin)add('Log out',logout);
 if(!studio&&!edit)add('All résumés',()=>location.assign('/#resumes'));
 add('Generate link',generateLink);
 if(dl)add('Export PDF',pdf,1)}
@@ -185,6 +218,7 @@ function moveLabel(){sw(mt,'Move',moveOn);R.classList.toggle('moving',moveOn)}
 mt.onclick=()=>{moveOn=!moveOn;moveLabel();hide()};moveLabel();rs.textContent='Reset layout';rs.onclick=()=>{gravityOff();const all=R.querySelectorAll('.mv');all.forEach(e=>e.style.transition='transform .5s cubic-bezier(.2,.8,.2,1)');S.pos={};moved=true;draft();place();tools();setTimeout(()=>all.forEach(e=>e.style.transition=''),520)};
 const gt=document.createElement('button');gt.type='button';gt.id='gt';gt.setAttribute('role','switch');const mi=document.createElement('button'),pn=document.createElement('div');mi.type='button';mi.id='mi';mi.textContent='☰';mi.setAttribute('aria-label','Display controls');pn.id='pn';const pt=document.createElement('button');pt.type='button';pt.id='pt';pt.setAttribute('role','switch');
 photoLabel=()=>sw(pt,'Photo',!S.nophoto);pt.onclick=()=>{gravityOff();S.nophoto=!S.nophoto;S.pos={};moved=true;draft();render();fit();photoLabel();tools()};
+for(const el of [pt,mt,rs,pal])el.classList.add('admin-only');
 pn.append(pt,zt,mt,gt,rs,pal);photoLabel();paint();top_.append(mi,pn);
 mi.onclick=()=>top_.classList.toggle('open');addEventListener('pointerdown',e=>{if(!top_.contains(e.target))top_.classList.remove('open')});gt.onclick=()=>grav?gravityOff(true):gravityOn();gravLabel(gt);document.body.append(top_);
 zt.onclick=()=>{zoomOn=!zoomOn;try{localStorage.setItem('hover-zoom',zoomOn?'1':'0')}catch(e){}label();hide()};label();
@@ -233,7 +267,10 @@ const at=e=>{mouse=[e.clientX,e.clientY];magnify()};addEventListener('pointermov
 addEventListener('scroll',magnify,{passive:true});addEventListener('resize',()=>{gravityOff();stale()});
 document.documentElement.addEventListener('mouseleave',()=>{mouse=null;hide()});
 dl={save:async ({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
-if(!studio&&new URLSearchParams(location.search).get('edit')==='1'){edit=true;render();say('Click any text or photo to change it')}
+if(!studio){
+ const wantsEdit=new URLSearchParams(location.search).get('edit')==='1';
+ fetch('/api/resumes/auth',{cache:'no-store'}).then(r=>r.json()).then(result=>{if(result.admin===true&&!admin)setAdmin(true)}).catch(()=>{}).finally(()=>{if(wantsEdit)enterAdmin()});
+}
 if(studio){
  addEventListener('message',e=>{if(e.source!==parent||e.origin!==data.host)return;
  if(e.data?.type==='resume:saved'){edit=false;moved=false;render();say('Draft saved. Publish in Studio to update the link.')}
