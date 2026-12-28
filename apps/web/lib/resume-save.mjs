@@ -1,4 +1,5 @@
 import {validId} from './resumes.mjs'
+import {getResumeAdminToken,sameOrigin} from './resume-auth.mjs'
 const origin='https://m85wpxjx.api.sanity.io/v2025-02-19'
 const dataset='production'
 const keys=new Set('name adr tel mail web git in h1 profile h2 pr1 pr2 h3 at aw ao ad al bt bw bo bd bl ct cw co cd cl dt dw do dd dl h4 sk1 sk2 h5 r1h r1 r2h r2 r3h r3 h6 cert f1 f2 f3'.split(' '))
@@ -30,15 +31,15 @@ async function boundedJson(request){
  try{for(;;){const {done,value}=await reader.read();if(done)break;bytes+=value.length;if(bytes>650000){await reader.cancel();throw Error()}parts.push(value)}}finally{reader.releaseLock()}
  return JSON.parse(Buffer.concat(parts).toString('utf8'))
 }
-export function createResumeSaveHandler({fetcher=fetch}={}){
+export function createResumeSaveHandler({fetcher=fetch,authorize=getResumeAdminToken}={}){
  return async request=>{
-  if(request.headers.get('origin')!==new URL(request.url).origin||(request.headers.get('sec-fetch-site')&&request.headers.get('sec-fetch-site')!=='same-origin'))return json(403,{error:'Invalid request origin.'})
-  const token=request.headers.get('authorization')
-  if(!token||!/^Bearer [A-Za-z0-9._~+/=-]{12,2048}$/.test(token))return json(401,{error:'Enter a Sanity Editor API token.'})
+  if(!sameOrigin(request))return json(403,{error:'Invalid request origin.'})
+  const token=authorize(request)
+  if(!token)return json(401,{error:'Admin session expired. Log in again to save.'})
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return json(415,{error:'Invalid request format.'})
   let data
   try{data=validate(await boundedJson(request))}catch{return json(400,{error:'Invalid résumé fields or layout.'})}
-  const call=(url,options={})=>fetcher(url,{...options,headers:{Authorization:token,...options.headers},cache:'no-store',signal:AbortSignal.timeout(15000)})
+  const call=(url,options={})=>fetcher(url,{...options,headers:{Authorization:'Bearer '+token,...options.headers},cache:'no-store',signal:AbortSignal.timeout(15000)})
   try{
    const url=new URL(origin+'/data/query/'+dataset)
    url.searchParams.set('query','*[_id in [$id,$draft]]{_id,_type,_rev,visible}')
@@ -46,7 +47,7 @@ export function createResumeSaveHandler({fetcher=fetch}={}){
    url.searchParams.set('$draft',JSON.stringify('drafts.'+data.id))
    url.searchParams.set('perspective','raw')
    const response=await call(url.href)
-   if(!response.ok)return json(response.status===401||response.status===403?401:503,{error:'Could not authorize with Sanity.'})
+   if(!response.ok)return json(503,{error:'Could not authorize with Sanity. Check the server configuration.'})
    const {result}=await response.json()
    const current=result.find(r=>r._id===data.id&&r._type==='resume'&&r.visible===true)
    if(!current)return json(404,{error:'Published résumé unavailable.'})
@@ -54,14 +55,14 @@ export function createResumeSaveHandler({fetcher=fetch}={}){
    let photoUrl
    if(data.photo){
     const upload=await call(origin+'/assets/images/'+dataset+'?filename=resume-portrait.jpg',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:data.photo})
-    if(!upload.ok)return json(upload.status===401||upload.status===403?401:503,{error:'Could not upload the photograph. Check your token permissions.'})
+    if(!upload.ok)return json(503,{error:'Could not upload the photograph. Check the server’s Sanity write token permissions.'})
     const asset=(await upload.json()).document
     if(!asset||!/^image-[a-f0-9]+-\d+x\d+-jpg$/.test(asset._id||''))throw Error()
     data.set.photo={_type:'image',asset:{_type:'reference',_ref:asset._id}}
     photoUrl=asset.url
    }
    const mutation=await call(origin+'/data/mutate/'+dataset+'?returnDocuments=true&visibility=sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mutations:[{patch:{id:data.id,ifRevisionID:data.revision,set:data.set}}]})})
-   if(!mutation.ok)return json(mutation.status===409?409:mutation.status===401||mutation.status===403?401:503,{error:mutation.status===409?'The résumé changed. Reload before saving.':'Sanity did not save the résumé. Check your token permissions.'})
+   if(!mutation.ok)return json(mutation.status===409?409:503,{error:mutation.status===409?'The résumé changed. Reload before saving.':'Sanity did not save the résumé. Check the server’s Sanity write token permissions.'})
    const saved=(await mutation.json()).results?.[0]?.document
    if(!saved?._rev)throw Error()
    return json(200,{revision:saved._rev,...(photoUrl&&{photoUrl})})
