@@ -52,3 +52,5 @@ npm run build
 ```
 
 This PR contains only the backend and content architecture. The website, shaders, motion design, deployment and domain changes are deliberately out of scope.
+
+This project showcases a personal portfolio.
