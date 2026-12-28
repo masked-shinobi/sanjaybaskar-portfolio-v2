@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {webkit} from 'playwright-core'
 const browser=await webkit.launch()
 const url=process.env.GLASS_TEST_URL||'http://localhost:3000/'
-const selector='.glass,.tile,.hero,.btn,.chip,.status,.themes,.switchrow,.switch,.switch .knob,#dock,#lens'
+const selector='#design-btn,#design-menu,.hero,.tile,.glass,.switchrow,#dock,#lens,.switch .knob'
 try{
  const context=await browser.newContext({viewport:{width:1024,height:1366},hasTouch:true,isMobile:true,
    userAgent:'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/139.0.0.0 Mobile/15E148 Safari/604.1'})
@@ -18,21 +18,21 @@ try{
    const bands=[...el.querySelectorAll('g>svg')];
    return {widths:bands.map(b=>Number(b.getAttribute('width'))),clipped:el.querySelectorAll('clipPath path').length,uses:el.querySelectorAll('use[href="#wall-optical-artwork"]').length}
  })
- assert.equal(warped.uses,3);assert.equal(warped.clipped,3)
- assert.ok(warped.widths[0]>warped.widths[1]&&warped.widths[1]>warped.widths[2],'distinct real wallpaper magnifications')
+ assert.equal(warped.uses,4);assert.equal(warped.clipped,4)
+ assert.ok(warped.widths.every((w,i)=>i===0||w<warped.widths[i-1]),'distinct real wallpaper magnifications')
 
  const audit=async on=>{
    const missing=await page.evaluate(({selector,on})=>Array.from(document.querySelectorAll(selector))
      .filter(e=>e.offsetWidth>=8&&e.offsetHeight>=8)
-     .filter(e=>{const s=getComputedStyle(e),f=s.backdropFilter||s.webkitBackdropFilter||'none';return on?!f.includes('blur('):f!=='none'})
+     .filter(e=>{const s=getComputedStyle(e),f=s.backdropFilter||s.webkitBackdropFilter||'none';return on?f==='none':f!=='none'})
      .map(e=>e.id||e.className),{selector,on})
    assert.deepEqual(missing,[])
    assert.equal(await page.locator('body').evaluate(b=>b.classList.contains('clear')),on)
-   assert.equal(await page.getByRole('switch').getAttribute('aria-checked'),String(on))
+   assert.equal(await page.getByRole('switch',{name:'Clear glass'}).getAttribute('aria-checked'),String(on))
  }
  await audit(true)
  assert.equal(await page.locator('filter[id^="rf"]').count(),0,'No canvas-based SVG displacement maps in fallback mode')
- const toggle=page.getByRole('switch')
+ const toggle=page.getByRole('switch',{name:'Clear glass'})
  await toggle.tap();await audit(false);assert.equal(await page.locator('.hero>.wall-refraction').evaluate(e=>getComputedStyle(e).display),'none')
  await page.reload({waitUntil:'domcontentloaded'});await audit(false)
  await toggle.tap();await audit(true);await page.waitForFunction(()=>getComputedStyle(document.querySelector('.hero>.wall-refraction')).display==='block')

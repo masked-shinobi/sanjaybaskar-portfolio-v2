@@ -28,7 +28,8 @@ test('fallback is global, prefixed, gated by Clear glass and independent of scro
   assert.match(html,/-webkit-backdrop-filter:var\(--compatible-optic\);\s*backdrop-filter:var\(--compatible-optic\)/)
   assert.match(html,/document\.body\.dataset\.glassEngine='compatible';installWallpaperRefraction\(\);return;\s*\}\s*document\.body\.dataset\.glassEngine='svg';/)
   assert.match(html,/body\.clear\[data-glass-engine="svg"\] \[data-glass-surface\]\{backdrop-filter:var\(--glass-optic,none\)/)
-  assert.match(html,/document\.body\.classList\.toggle\('clear',enabled\)/)
+  assert.match(html,/document\.body\.classList\.toggle\('clear',glassActive\(\)\)/)
+  assert.match(html,/const glassActive=\(\)=>enabled&&design!=='google'/)
 })
 
 const geometrySource=html.match(/function wallLensGeometry\([\s\S]*?(?=function installWallpaperRefraction)/)?.[0]
@@ -36,12 +37,13 @@ assert.ok(geometrySource)
 const geometry=runInNewContext(geometrySource+'\n({wallLensGeometry,wallLensSample,wallLensPath})')
 test('curved rim samples real wallpaper with stronger optical magnification inward from each edge',()=>{
  const bands=geometry.wallLensGeometry(920,420,44)
- assert.equal(bands.length,3)
- assert.ok(bands[0].scale>bands[1].scale&&bands[1].scale>bands[2].scale&&bands[2].scale>1)
+ assert.equal(bands.length,4)
+ assert.ok(bands.every((b,i)=>b.scale>1&&(i===0||b.scale<bands[i-1].scale)))
  assert.equal(bands[0].outer,0)
  assert.equal(bands[0].inner,bands[1].outer)
  assert.equal(bands[1].inner,bands[2].outer)
- assert.ok(bands[2].inner<44)
+ assert.equal(bands[2].inner,bands[3].outer)
+ assert.ok(bands[3].inner<=44)
  const w={left:-50,top:-80,width:1120,height:1500},box={left:150,top:200,width:920,height:420}
  const unwarped=geometry.wallLensSample(w,box,920,420,1)
  assert.equal(unwarped.x,-200)
@@ -50,7 +52,7 @@ test('curved rim samples real wallpaper with stronger optical magnification inwa
  assert.ok(warped.width>unwarped.width&&warped.x<unwarped.x)
  assert.ok(warped.height>unwarped.height&&warped.y<unwarped.y)
  const tiny=geometry.wallLensGeometry(20,16,99)
- assert.ok(tiny[2].inner<8)
+ assert.ok(tiny.at(-1).inner<8)
  assert.match(geometry.wallLensPath(920,420,44,0),/^M44 0 H876 Q/)
 })
 test('wallpaper optics use shared source, curved clipping, visibility scheduling and toggle',()=>{
