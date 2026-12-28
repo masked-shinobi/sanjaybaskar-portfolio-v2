@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
+import {Script,runInNewContext} from 'node:vm'
 import {readFile} from 'node:fs/promises'
 import {canonical, getRows, parseTemplate, renderPortfolio, securityPolicy} from '../lib/portfolio.mjs'
 
@@ -121,6 +122,7 @@ test('production and preview config policies apply only in their respective envi
   assert.match(html,/id="design-btn"/)
   assert.match(html,/data-set="liquid"/)
   assert.match(html,/data-set="google"/)
+  assert.match(html,/data-set="windows"/)
   assert.match(html,/portfolio\.design/)
   assert.doesNotMatch(html,/fonts\.googleapis\.com|fonts\.gstatic\.com/)
   for(const file of ['roboto-400.woff','roboto-700.woff','OFL.txt']){
@@ -128,4 +130,29 @@ test('production and preview config policies apply only in their respective envi
   }
   assert.match(securityPolicy(html),/font-src 'self'/)
   assert.deepEqual(snapshot(html),template.snapshot)
+})
+
+test('three themes restore safely and only Liquid Glass enables optical refraction', () => {
+  const source=template.html
+  const setup=source.match(/const preferenceKey=.*?const glassActive=.*?;/s)?.[0]
+  assert.ok(setup)
+  for(const [saved,expected] of [['liquid','liquid'],['google','google'],['windows','windows'],['invalid','liquid']]){
+    for(const enabled of [true,false]){
+      const localStorage={getItem:key=>key==='portfolio.design'?saved:key==='portfolio.preferences.v1'?JSON.stringify({enabled}):null}
+      const result=runInNewContext(setup+'\nJSON.stringify({design,glass:glassActive()})',{localStorage,matchMedia:()=>({matches:false}),palettes:[0,1,2]})
+      assert.deepEqual(JSON.parse(result),{design:expected,glass:expected==='liquid'&&enabled})
+    }
+  }
+})
+
+test('PIN dialog uses theme tokens and preserves server-only CMS and PIN verification', () => {
+  const html=renderPortfolio(template,template.snapshot)
+  assert.match(html,/body\[data-design="liquid"\] #admin-dialog/)
+  assert.match(html,/body:is\(\[data-design="google"\],\[data-design="windows"\]\) #admin-dialog\{\s*background:var\(--card\);color:var\(--ink\)/)
+  assert.match(html,/body\[data-design="google"\] #admin-dialog\{border-radius:28px\}/)
+  assert.match(html,/body\[data-design="windows"\] #admin-dialog\{border-radius:8px\}/)
+  assert.match(html,/fetch\('\/api\/admin-access'/)
+  assert.doesNotMatch(html,/fetch\(endpoint|loadLive\(/)
+  for(const m of template.html.matchAll(/<script>([\s\S]*?)<\/script>/g))new Script(m[1])
+  assert.match(securityPolicy(html),/connect-src 'self'/)
 })
