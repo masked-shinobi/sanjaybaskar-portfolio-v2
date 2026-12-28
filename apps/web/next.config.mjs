@@ -12,10 +12,11 @@ if (process.env.VERCEL_ENV === 'preview') securityHeaders.push({key: 'X-Robots-T
 
 export default {
   poweredByHeader: false,
-  outputFileTracingIncludes: {'/': ['./public/portfolio.html']},
+  outputFileTracingIncludes: {'/': ['./public/portfolio.html'], '/resume': ['./lib/resume-template.html']},
   async headers() {
     return [
       {source: '/:path*', headers: securityHeaders},
+      {source: '/resume', headers: [{key: 'X-Frame-Options', value: 'SAMEORIGIN'}]},
       {source: '/fonts/bricolage-v9/:path*', headers: [{key: 'Cache-Control', value: 'public, max-age=31536000, immutable'}]}
     ]
   },
@@ -24,3 +25,4 @@ export default {
     return [{source: '/portfolio.html', destination: '/', permanent: true}]
   }
 }
+

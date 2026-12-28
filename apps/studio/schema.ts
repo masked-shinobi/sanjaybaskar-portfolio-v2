@@ -1,4 +1,5 @@
 import {defineField,defineType, type SchemaTypeDefinition} from 'sanity'
+import {resume,resumeContent} from './resume'
 import {AdminPasscodeInput} from './adminPasscodeInput'
 const str=(name:string,title:string,required=false)=>defineField({name,title,type:'string',validation:r=>required?r.required():r})
 const txt=(name:string,title:string,required=false)=>defineField({name,title,type:'text',rows:4,validation:r=>required?r.required():r})
@@ -18,6 +19,7 @@ const doc=(name:string,title:string,fields: ReturnType<typeof defineField>[],sel
 export const singletons=['profile','homepage','siteSettings','adminAccess']
 export const sectionNames=['projects','about','skills','experience','education','achievements','certifications','activities','services','articles','contact']
 export const schemaTypes:SchemaTypeDefinition[]=[
+ resume, resumeContent,
  defineType({name:'adminAccess',title:'Admin access',type:'document',initialValue:{enabled:false},fields:[
   defineField({name:'enabled',title:'Enable hidden Studio shortcut',type:'boolean',initialValue:false,description:'Only enables the portfolio shortcut. Studio still requires your Sanity login.'}),
   defineField({name:'encryptedPasscode',title:'Six-digit passcode',type:'string',description:'Set or rotate the PIN using the encrypted input. Never enter a plaintext PIN in the dataset.',components:{input:AdminPasscodeInput},validation:r=>r.custom((value,context)=>{
@@ -38,4 +40,5 @@ export const schemaTypes:SchemaTypeDefinition[]=[
  doc('service','Services & interests',[str('title','Title',true),defineField({name:'kind',title:'Classification',type:'string',options:{list:['service','researchInterest']},validation:r=>r.required()}),txt('summary','Short description',true),order,visible]),
  doc('post','Articles',[str('title','Article title',true),slug,txt('summary','Excerpt',true),defineField({name:'publishedAt',title:'Publication date',type:'datetime'}),image('cover','Cover'),body,order,visible,seo])
 ]
+
 
