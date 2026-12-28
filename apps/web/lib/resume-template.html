@@ -52,8 +52,16 @@ footer>:nth-child(2){text-align:center}footer>:last-child{text-align:right}
 @media print{#top,#lens,#bar{display:none!important}}
 #r.m{width:100%;padding:20px 18px 80px;font-size:14px;line-height:19px}
 .m header{height:auto;margin:0;flex-direction:column-reverse;align-items:center;gap:6px}.m h1{font-size:40px;line-height:48px}.m .con{flex-wrap:wrap;white-space:normal}.m .con i{display:none}.m .two{grid-template-columns:1fr}
-#bar{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:flex-end}#bar input{width:min(340px,75vw);padding:8px;border:1px solid #aaa;border-radius:5px}#bar button{white-space:nowrap}#r.m{padding-bottom:140px}
+
+#bar{max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:flex-end}
+#bar input{width:min(340px,75vw);padding:8px;border:1px solid #aaa;border-radius:5px}
+#bar button{white-space:nowrap}#r.m{padding-bottom:140px}
+#auth{color:#222;background:white;max-width:min(360px,85vw);padding:24px;border:1px solid #ccc;border-radius:16px;font:14px/1.5 Roboto,sans-serif;box-shadow:0 10px 50px #0003}
+#auth::backdrop{background:#0004}#auth h2{display:block;font:700 20px Roboto,sans-serif;margin:0 0 12px}#auth h2:after{display:none}#auth input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #ccc;border-radius:6px;margin:8px 0 14px}
+#auth button{padding:9px 14px;border:1px solid #ddd;border-radius:6px;background:#fff;color:#222;font:inherit;cursor:pointer}#auth button:last-child{background:#222;color:white}
+#auth .actions{display:flex;justify-content:flex-end;gap:8px}#auth p{margin-bottom:10px;text-align:left}
 @media(max-width:600px){#bar{font-size:12px}#bar button{padding:8px}#msg:not(:empty){max-width:90vw}}
+@media print{#auth{display:none!important}}
 </style></head><body><main id="r"></main><div id="bar"></div>
 <script id="state" type="application/json">{}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -62,7 +70,7 @@ footer>:nth-child(2){text-align:center}footer>:last-child{text-align:right}
 <script id="app">
 const data=JSON.parse(document.getElementById('state').textContent),R=document.getElementById('r'),bar=document.getElementById('bar');
 const studio=data.editor===true, published='https://sanjaybaskar.me/resume?id='+encodeURIComponent(data.id);
-const studioUrl='https://sanjaybaskar-portfolio-studio.vercel.app/resume-editor?id='+encodeURIComponent(data.id);
+
 const lists=new Set(['pr1','pr2','sk1','sk2','cert','al','bl','cl','dl']);
 const escapeText=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 function format(k,v){
@@ -72,6 +80,7 @@ function format(k,v){
 const S={f:Object.fromEntries(Object.entries({...data.content,pos:data.headline}).map(([k,v])=>[k,format(k,v)])),photo:data.photoUrl||'',accent:data.accent,nophoto:!data.showPhoto,pos:{}};
 try{const layout=JSON.parse(data.layout||'{}');for(const [key,v] of Object.entries(layout))if(/^(head|h[1-6]|[abcd]t)$/.test(key)&&Array.isArray(v)&&v.length===2&&v.every(x=>Number.isFinite(x)&&Math.abs(x)<5000))S.pos[key]=v}catch{}
 document.title='Sanjay Baskar – '+data.title+' Résumé';
+let baseline=structuredClone(S),revision=data.revision,writeToken='',saving=false;
 let photoLabel=()=>{},grav=null,moveOn=false,moved=false,zoomOn=(()=>{try{return localStorage.getItem('hover-zoom')!='0'}catch(e){return true}})(),edit=false,dl=null,note='';
 function clean(h){const d=new DOMParser().parseFromString(h,'text/html').body;const walk=n=>[...n.childNodes].map(c=>{if(c.nodeType==3)return c.data.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');if(c.nodeType!=1)return'';const t=c.tagName.toLowerCase(),x=walk(c);return t=='br'?'<br>':['b','strong','i','em','ul','li','div','p'].includes(t)?`<${t}>${x}</${t}>`:x}).join('');return walk(d)}
 const val=k=>clean(S.f[k]||'');
@@ -79,7 +88,7 @@ const E=(k,d,t='div',c='')=>`<${t} data-k="${k}" class="${c}">${val(k,d)}</${t}>
 const H=(k,d)=>{let v=val(k,d);const x=new DOMParser().parseFromString(v,'text/html').body.textContent;return `<h2><span data-k="${k}">${edit?v:'<em>'+escapeText(x.slice(0,3))+'</em>'+escapeText(x.slice(3))}</span></h2>`};
 
 const I={tel:'M7 1h10v22H7zM9 4v14h6V4z',mail:'M2 5h20l-10 7zM2 8l10 7 10-7v11H2z',web:'M12 2 1 12h3v10h6v-7h4v7h6V12h3z',git:'M12 1a11 11 0 0 0-3 21v-4c-3 1-4-2-5-2 3 0 2 3 5 1l1-2c-8-1-7-9-4-10V3l4 2h4l4-2v4c3 3 3 9-4 10l1 3v3A11 11 0 0 0 12 1z',in:'M2 2h20v20H2zM5 9v10h3V9zm0-4v3h3V5zm5 4v10h3v-6c3-2 3 1 3 6h3c1-9-3-13-6-9V9z'};
-const C=(k,d,pre)=>{let t=val(k,d),x=new DOMParser().parseFromString(t,'text/html').body.textContent.trim();if(pre=='tel:')x=x.replace(/[^+\d]/g,'');const s=`<span><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${I[k]}"/></svg><span data-k="${k}">${t}</span></span>`;return edit?s:`<a href="${pre}${encodeURI(x)}" target="_blank" rel="noopener">${s}</a>`};
+const C=(k,d,pre)=>{let t=val(k,d),x=new DOMParser().parseFromString(t,'text/html').body.textContent.trim();if(pre=='tel:')x=x.replace(/[^+\d]/g,'');const s=`<span><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="${I[k]}"/></svg><span data-k="${k}">${t}</span></span>`;return edit?s:`<a href="${pre}${escapeText(encodeURI(x)).replaceAll('"','&quot;')}" target="_blank" rel="noopener">${s}</a>`};
 function render(){gravityOff();R.classList.toggle('nophoto',!!S.nophoto);R.classList.toggle('edit',edit);R.innerHTML=
 `<header><div class="hd">${E('name','','h1','')}${E('pos','','div','pos')}${E('adr','','div','adr')}<div class="con">${C('tel','','tel:')}<i>|</i>${C('mail','','mailto:')}<i>|</i>${C('web','','https://')}<i>|</i>${C('git','','https://github.com/')}<i>|</i>${C('in','','https://linkedin.com/in/')}</div></div><img id="ph" alt="Sanjay Baskar"></header>${H('h1','')}${E('profile','','p','ind')}${H('h2','')}<div class="two">${E('pr1','','ul','')}${E('pr2','','ul','')}</div>${H('h3','')}<div class="two"><div><div class="job"><div class="row">${E('at','','div','')}${E('aw','','div','')}</div><div class="row sub">${E('ao','','div','')}${E('ad','','div','')}</div>${E('al','','ul','')}</div><div class="job"><div class="row">${E('bt','','div','')}${E('bw','','div','')}</div><div class="row sub">${E('bo','','div','')}${E('bd','','div','')}</div>${E('bl','','ul','')}</div></div><div><div class="job"><div class="row">${E('ct','','div','')}${E('cw','','div','')}</div><div class="row sub">${E('co','','div','')}${E('cd','','div','')}</div>${E('cl','','ul','')}</div><div class="job"><div class="row">${E('dt','','div','')}${E('dw','','div','')}</div><div class="row sub">${E('do','','div','')}${E('dd','','div','')}</div>${E('dl','','ul','')}</div></div></div>${H('h4','')}<div class="two">${E('sk1','','ul','')}${E('sk2','','ul','')}</div>${H('h5','')}<div class="two"><div>${E('r1h','','div','h')}${E('r1','','div','')}</div><div>${E('r2h','','div','h')}${E('r2','','div','')}${E('r3h','','div','h')}${E('r3','','div','')}</div></div>${H('h6','')}${E('cert','','ul','')}<footer>${E('f1','','div','')}${E('f2','','div','')}${E('f3','','div','')}</footer>`;
 if(!edit)R.querySelectorAll('.job').forEach(j=>{if(!j.textContent.trim())j.hidden=true});
@@ -90,7 +99,7 @@ R.querySelectorAll(':scope>h2').forEach(h=>{const w=document.createElement('div'
 R.querySelectorAll('.job').forEach(j=>{j.classList.add('mv');j.dataset.m=j.querySelector('[data-k]').dataset.k});place()}
 function place(){const flat=R.classList.contains('m');R.querySelectorAll('.mv').forEach(e=>{const p=S.pos?.[e.dataset.m];e.style.transform=p&&!flat?`translate(${p[0]}px,${p[1]}px)`:''})}
 function fit(){const w=document.documentElement.clientWidth,m=w<700;R.classList.toggle('m',m);R.style.zoom=m?1:Math.min(w/949,1.7);place()}
-function draft(){if(studio)moved=true}
+function draft(){moved=true}
 R.addEventListener('input',e=>{const t=e.target.closest('[data-k]');if(t){S.f[t.dataset.k]=clean(t.innerHTML);draft()}});
 R.addEventListener('paste',e=>{if(edit){e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'))}});
 function pick(){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>{const im=new Image(),u=URL.createObjectURL(i.files[0]);im.onload=()=>{const c=document.createElement('canvas');c.width=220;c.height=283;const s=Math.max(220/im.width,283/im.height);c.getContext('2d').drawImage(im,(220-im.width*s)/2,(283-im.height*s)/2,im.width*s,im.height*s);S.photo=c.toDataURL('image/jpeg',.85);draft();render()};im.src=u};i.click()}
@@ -102,13 +111,42 @@ function plain(html){
  return ['DIV','LI','P'].includes(t)?x+'\n':x}
  return walk(doc.body).replace(/\n+$/,'');
 }
-function save(){
+async function save(){
+ if(saving)return;
  if(edit)R.querySelectorAll('[data-k]').forEach(el=>{S.f[el.dataset.k]=clean(el.innerHTML)});
  const content=Object.fromEntries(Object.entries(S.f).filter(([k])=>k!=='pos'&&k!=='_type').map(([k,v])=>[k,plain(v)]));
  const changes={content,headline:plain(S.f.pos),accent:S.accent,showPhoto:!S.nophoto,layout:JSON.stringify(S.pos)};
  if(S.photo.startsWith('data:image/jpeg;base64,'))changes.photo=S.photo;
- parent.postMessage({type:'resume:save',changes},data.host);
- say('Saving draft…');
+ if(studio){parent.postMessage({type:'resume:save',changes},data.host);say('Saving draft…');return}
+ saving=true;
+ try{
+  if(!writeToken){writeToken=await authorize();if(!writeToken)return}
+  say('Saving to Sanity…');
+  const response=await fetch('/api/resumes/save',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+writeToken},body:JSON.stringify({id:data.id,revision,changes})});
+  const result=await response.json();
+  if(!response.ok){if(response.status===401)writeToken='';say(result.error||'Save failed.');return}
+  revision=result.revision;if(result.photoUrl)S.photo=result.photoUrl;
+  baseline=structuredClone(S);edit=false;moved=false;render();say('Published to Sanity');
+ }catch{say('Save could not be confirmed. Reload and check before retrying.')}
+ finally{saving=false}
+}
+function authorize(){
+ return new Promise(resolve=>{
+  const dlg=document.createElement('dialog');dlg.id='auth';
+  const title=document.createElement('h2');title.textContent='Authorize résumé save';
+  const desc=document.createElement('p');desc.textContent='Enter your Sanity Editor API token. Save publishes the changes to the existing shared link. The token stays in memory for this page only.';
+  const label=document.createElement('label');label.textContent='Sanity Editor API token';label.htmlFor='resume-token';
+  const input=document.createElement('input');input.type='password';input.id='resume-token';input.autocomplete='off';input.spellcheck=false;
+  const actions=document.createElement('div');actions.className='actions';
+  const cancel=document.createElement('button');cancel.textContent='Cancel';
+  const confirm=document.createElement('button');confirm.textContent='Publish changes';
+  function finish(value){input.value='';dlg.close();dlg.remove();resolve(value)}
+  confirm.onclick=()=>{const value=input.value.trim();if(value)finish(value);else input.focus()};
+  cancel.onclick=()=>finish('');dlg.addEventListener('cancel',e=>{e.preventDefault();finish('')});
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirm.click()}});
+  actions.append(cancel,confirm);dlg.append(title,desc,label,input,actions);document.body.append(dlg);dlg.showModal();input.focus();
+ })
+
 }
 function generateLink(){
  const field=document.createElement('input');field.readOnly=true;field.value=published;field.setAttribute('aria-label','Published résumé link');
@@ -123,9 +161,13 @@ R.querySelectorAll('a').forEach(a=>{const r=a.firstElementChild.getBoundingClien
 await dl.save({filename:'Sanjay_Baskar_'+data.title.replace(/[^a-zA-Z0-9]+/g,'_')+'_Resume.pdf',data:P.output('blob')});say('')}catch(e){say('PDF export unavailable. Use Print to save a PDF.');addPrint()}edit=was;render();fit()}
 function say(t){note=t;tools()}
 function tools(){bar.innerHTML='<span id="msg"></span>';bar.firstChild.textContent=note;const add=(t,f,p)=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;if(p)b.className='p';bar.append(b)};
-if(!edit)add('Edit',()=>{if(!studio){window.open(studioUrl,'_blank','noopener');return}gravityOff();edit=true;render();say('Click text or the photo to change it')});
-if(studio&&edit)add('Preview',()=>{edit=false;moved=true;render();say('')});
-if(studio&&(edit||moved)){add('Discard',()=>parent.postMessage({type:'resume:discard'},data.host));add('Save draft',save,1)}
+if(!edit)add('Edit',()=>{gravityOff();moveOn=false;moveLabel();edit=true;render();say('Click any text or photo to change it')});
+if(edit)add('Preview',()=>{edit=false;render();say('')});
+if(edit||moved){
+ add('Discard',()=>{if(studio){parent.postMessage({type:'resume:discard'},data.host);return}gravityOff();Object.assign(S,structuredClone(baseline));edit=false;moved=false;render();photoLabel();paint();fit();say('Changes discarded')});
+ add(studio?'Save draft':(edit?'Save':'Save changes'),save,1)
+}
+if(!studio&&!edit)add('All résumés',()=>location.assign('/#resumes'));
 add('Generate link',generateLink);
 if(dl)add('Export PDF',pdf,1)}
 function addPrint(){const b=document.createElement('button');b.textContent='Print';b.onclick=()=>window.print();bar.append(b)}
@@ -142,7 +184,7 @@ const top_=document.createElement('div');top_.id='top';const mt=document.createE
 function moveLabel(){sw(mt,'Move',moveOn);R.classList.toggle('moving',moveOn)}
 mt.onclick=()=>{moveOn=!moveOn;moveLabel();hide()};moveLabel();rs.textContent='Reset layout';rs.onclick=()=>{gravityOff();const all=R.querySelectorAll('.mv');all.forEach(e=>e.style.transition='transform .5s cubic-bezier(.2,.8,.2,1)');S.pos={};moved=true;draft();place();tools();setTimeout(()=>all.forEach(e=>e.style.transition=''),520)};
 const gt=document.createElement('button');gt.type='button';gt.id='gt';gt.setAttribute('role','switch');const mi=document.createElement('button'),pn=document.createElement('div');mi.type='button';mi.id='mi';mi.textContent='☰';mi.setAttribute('aria-label','Display controls');pn.id='pn';const pt=document.createElement('button');pt.type='button';pt.id='pt';pt.setAttribute('role','switch');
-photoLabel=()=>sw(pt,'Photo',!S.nophoto);pt.onclick=()=>{gravityOff();S.nophoto=!S.nophoto;S.pos={};moved=true;draft();R.classList.toggle('nophoto',S.nophoto);place();photoLabel();tools()};
+photoLabel=()=>sw(pt,'Photo',!S.nophoto);pt.onclick=()=>{gravityOff();S.nophoto=!S.nophoto;S.pos={};moved=true;draft();render();fit();photoLabel();tools()};
 pn.append(pt,zt,mt,gt,rs,pal);photoLabel();paint();top_.append(mi,pn);
 mi.onclick=()=>top_.classList.toggle('open');addEventListener('pointerdown',e=>{if(!top_.contains(e.target))top_.classList.remove('open')});gt.onclick=()=>grav?gravityOff(true):gravityOn();gravLabel(gt);document.body.append(top_);
 zt.onclick=()=>{zoomOn=!zoomOn;try{localStorage.setItem('hover-zoom',zoomOn?'1':'0')}catch(e){}label();hide()};label();
@@ -191,6 +233,7 @@ const at=e=>{mouse=[e.clientX,e.clientY];magnify()};addEventListener('pointermov
 addEventListener('scroll',magnify,{passive:true});addEventListener('resize',()=>{gravityOff();stale()});
 document.documentElement.addEventListener('mouseleave',()=>{mouse=null;hide()});
 dl={save:async ({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+if(!studio&&new URLSearchParams(location.search).get('edit')==='1'){edit=true;render();say('Click any text or photo to change it')}
 if(studio){
  addEventListener('message',e=>{if(e.source!==parent||e.origin!==data.host)return;
  if(e.data?.type==='resume:saved'){edit=false;moved=false;render();say('Draft saved. Publish in Studio to update the link.')}

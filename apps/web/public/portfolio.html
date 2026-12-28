@@ -1482,9 +1482,8 @@ addEventListener('pointermove',e=>{
 <script>
 (()=>{
 const root=document.getElementById('rs');
-const studio='https://sanjaybaskar-portfolio-studio.vercel.app/resume-editor';
 function manage(label,id=''){
- const a=anchor(label,id?studio+'?id='+encodeURIComponent(id):'https://sanjaybaskar-portfolio-studio.vercel.app/intent/create/type=resume');a.target='_blank';a.rel='noopener';return a
+ const a=anchor(label,id?'/resume?id='+encodeURIComponent(id)+'&edit=1':'https://sanjaybaskar-portfolio-studio.vercel.app/intent/create/type=resume');if(!id){a.target='_blank';a.rel='noopener'}return a
 }
 function share(id){
  const b=make('button','btn glass','Generate link');b.type='button';
@@ -1504,7 +1503,7 @@ function library(rows){
  const top=make('div','rs-head'),t=make('div');t.append(make('h2','','Résumés'),make('p','','Choose a résumé to view or save as PDF.'));
  top.append(t,anchor('Back to portfolio','#top'));const grid=make('div','rs-grid');
  for(const r of rows){
-  const href='#resume/'+encodeURIComponent(r.id),card=make('article','rs-item glass'),open=anchor('',href,'rs-open'),shelf=make('div','rs-shelf'),paper=make('div','rs-paper');
+  const href='/resume?id='+encodeURIComponent(r.id),card=make('article','rs-item glass'),open=anchor('',href,'rs-open'),shelf=make('div','rs-shelf'),paper=make('div','rs-paper');
   open.setAttribute('aria-label','Open '+r.title+' résumé');paper.style.setProperty('--paper',r.accent);
   paper.append(make('b','','Sanjay Baskar'),make('span','',r.headline));for(let i=0;i<12;i++)paper.append(make('i'));
   shelf.append(paper);open.append(shelf);const name=make('div');name.append(make('h3','',r.title),make('small','',r.headline));const acts=make('div','rs-acts');acts.append(manage('Edit',r.id),share(r.id));card.append(open,name,acts);grid.append(card);
@@ -1512,13 +1511,7 @@ function library(rows){
  if(!rows.length)grid.append(make('p','','No résumés are published yet.'));
  grid.append(manage('+ New résumé'));root.replaceChildren(top,grid);
 }
-function viewer(r,rows){
- const bar=make('div','rs-bar'),tabs=make('nav','rs-tabs');tabs.setAttribute('aria-label','Available résumés');
- for(const x of rows){const a=anchor(x.title,'#resume/'+encodeURIComponent(x.id),'pill glass');a.setAttribute('aria-current',x.id===r.id?'page':'false');a.setAttribute('aria-pressed',String(x.id===r.id));tabs.append(a)}
- bar.append(anchor('All résumés','#resumes'),make('h2','',r.title),tabs);
- const frame=make('iframe','rs-frame');frame.src='/resume?id='+encodeURIComponent(r.id);frame.title=r.title+' résumé';
- root.classList.add('view');root.replaceChildren(bar,frame);
-}
+function viewer(r){location.replace('/resume?id='+encodeURIComponent(r.id))}
 async function route(){
  const ticket=++epoch,match=/^#resume\/([A-Za-z0-9_-]{1,128})$/.exec(location.hash),on=Boolean(match)||location.hash==='#resumes',was=document.body.classList.contains('rs-on');
  document.body.classList.toggle('rs-on',on);root.classList.remove('view');
