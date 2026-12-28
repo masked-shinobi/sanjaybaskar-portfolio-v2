@@ -59,5 +59,24 @@ test('photo upload references the new asset and does not expose the server token
   return Response.json({results:[{document:{_rev:'revision2'}}]})
  }})
  const r=await handle(request({...body,changes:{...body.changes,photo:'data:image/jpeg;base64,/9j/2Q=='}}))
- assert.equal(r.status,200);assert.equal(calls,3);assert.doesNotMatch(await r.text(),/test-only-editor-token/)
+ assert.equal(r.status,200);assert.equal(calls,3);const result=await r.json();assert.equal(result.photoUrl,'/api/resumes/photo?id=resume-default&v=revision2');assert.doesNotMatch(JSON.stringify(result),/test-only-editor-token/)
+})
+
+test('authenticated list rename only updates title with revision guard and stable ID',async()=>{
+ let calls=0
+ const handle=createResumeSaveHandler({fetcher:async(url,opts)=>{
+  if(++calls===1)return Response.json({result:[row]})
+  const patch=JSON.parse(opts.body).mutations[0].patch
+  assert.deepEqual(patch,{id:body.id,ifRevisionID:'revision1',set:{title:'AI Developer'}})
+  return Response.json({results:[{document:{_rev:'revision2'}}]})
+ }})
+ const rename={id:body.id,revision:body.revision,changes:{title:' AI Developer '}}
+ assert.equal((await handle(request(rename,{Cookie:''}))).status,401)
+ assert.equal((await handle(request({...rename,changes:{title:'Bad',visible:false}}))).status,400)
+ assert.equal((await handle(request({...rename,changes:{title:'   '}}))).status,400)
+ assert.equal((await handle(request({...rename,changes:{title:'x'.repeat(81)}}))).status,400)
+ assert.equal((await handle(request(rename))).status,200)
+ assert.equal(calls,2)
+ const stale=createResumeSaveHandler({fetcher:async()=>Response.json({result:[{...row,_rev:'newer'}]})})
+ assert.equal((await stale(request(rename))).status,409)
 })

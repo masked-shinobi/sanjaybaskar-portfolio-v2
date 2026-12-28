@@ -1,4 +1,4 @@
-import {validId} from './resumes.mjs'
+import {validId,photoPath} from './resumes.mjs'
 import {getResumeAdminToken,sameOrigin} from './resume-auth.mjs'
 const origin='https://m85wpxjx.api.sanity.io/v2025-02-19'
 const dataset='production'
@@ -7,6 +7,11 @@ const json=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'n
 function validate(body){
  if(!body||!validId(body.id)||typeof body.revision!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(body.revision))throw Error()
  const c=body.changes
+ // Rename is a narrow, standalone title-only mutation; never overwrites the paper.
+ if(c&&typeof c==='object'&&!Array.isArray(c)&&Object.hasOwn(c,'title')){
+  if(Object.keys(c).length!==1||typeof c.title!=='string'||!c.title.trim()||c.title.trim().length>80||/[\x00-\x1f\x7f]/.test(c.title))throw Error()
+  return {id:body.id,revision:body.revision,photo:null,set:{title:c.title.trim()}}
+ }
  if(!c||typeof c.headline!=='string'||!c.headline.trim()||c.headline.length>160||typeof c.accent!=='string'||!/^#[0-9a-f]{6}$/i.test(c.accent)||typeof c.showPhoto!=='boolean'||typeof c.layout!=='string'||c.layout.length>1500)throw Error()
  const layout=JSON.parse(c.layout)
  if(!layout||Array.isArray(layout)||typeof layout!=='object')throw Error()
@@ -59,13 +64,13 @@ export function createResumeSaveHandler({fetcher=fetch,authorize=getResumeAdminT
     const asset=(await upload.json()).document
     if(!asset||!/^image-[a-f0-9]+-\d+x\d+-jpg$/.test(asset._id||''))throw Error()
     data.set.photo={_type:'image',asset:{_type:'reference',_ref:asset._id}}
-    photoUrl=asset.url
+    photoUrl=true
    }
    const mutation=await call(origin+'/data/mutate/'+dataset+'?returnDocuments=true&visibility=sync',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mutations:[{patch:{id:data.id,ifRevisionID:data.revision,set:data.set}}]})})
    if(!mutation.ok)return json(mutation.status===409?409:503,{error:mutation.status===409?'The résumé changed. Reload before saving.':'Sanity did not save the résumé. Check the server’s Sanity write token permissions.'})
    const saved=(await mutation.json()).results?.[0]?.document
    if(!saved?._rev)throw Error()
-   return json(200,{revision:saved._rev,...(photoUrl&&{photoUrl})})
+   return json(200,{revision:saved._rev,...(photoUrl&&{photoUrl:photoPath(data.id,saved._rev)})})
   }catch{return json(503,{error:'Save could not be confirmed. Reload and check before retrying.'})}
  }
 }
