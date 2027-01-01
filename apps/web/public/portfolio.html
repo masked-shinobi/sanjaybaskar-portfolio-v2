@@ -629,6 +629,28 @@ body[data-design="windows"] #portrait{border-radius:8px}
  #top .hero .cta{justify-content:center}
  #portrait{order:-1;width:min(100%,42svh)}
 }
+/* Keep the introduction between the fixed header and dock on phones. */
+@media(max-width:700px){
+ #top{padding-block:calc(66px + env(safe-area-inset-top,0px)) calc(96px + env(safe-area-inset-bottom,0px))}
+ #top .wrap{gap:12px}
+ #top .hero{padding:clamp(12px,2svh,20px) 12px;gap:12px}
+ #top #portrait{width:clamp(92px,calc(55svh - 224px),min(52vw,216px));border-radius:16px}
+ #top .hero-copy{gap:clamp(7px,1.25svh,12px)}
+ #top .status{font-size:12px;line-height:1.3;padding:5px 10px}
+ #top .hero h1{font-size:clamp(30px,9vw,42px)}
+ #top .hl{font-size:clamp(16px,4.5vw,19px)}
+ #top .meta{font-size:14px;line-height:1.35}
+ #top .cta{gap:5px;margin-top:0}
+ #top .cta .btn{padding:0 7px;min-height:42px;font-size:clamp(12px,3.3vw,14px)}
+ #top .options{gap:6px}
+ #top .themes,#top .switchrow{gap:6px;padding-inline:6px}
+}
+@media(max-width:700px) and (max-height:620px){
+ #top .wrap,#top .hero{gap:7px}
+ #top .hero{padding-block:9px}
+ #top .hero-copy{gap:5px}
+ #top #portrait{width:80px}
+}
 /* drop the costly glass blur while the page is scrolling */
 html body.is-scrolling main :is(.glass,.hero,.tile,.chip,.btn,.status,.themes,#content){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
